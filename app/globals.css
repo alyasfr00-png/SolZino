@@ -250,7 +250,7 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .lastproof{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
 .checks{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
 .checks li::before{content:"✓ ";font-weight:800}.checks li.ok{color:var(--jade)}.checks li.bad{color:var(--ember)}.checks li.bad::before{content:"✗ "}
-.mark{overflow:hidden}.mark svg{display:block}
+.mark{overflow:hidden;display:inline-block;flex:none;border-radius:50%;vertical-align:middle}.mark svg{display:block}
 .pfp{background:none;border:0;padding:0;border-radius:50%;cursor:pointer;line-height:0;transition:transform .15s}
 .pfp:hover{transform:scale(1.07)}
 .track.blur .card,.track.fast .card{filter:none}

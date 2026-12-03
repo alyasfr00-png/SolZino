@@ -1,0 +1,174 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Mark } from "@/components/Mark";
+import { formatUsd } from "@/lib/game";
+import { getPayTip } from "@/lib/pay-tip";
+import { savePfp } from "@/lib/pfp";
+import type { ProfileStats } from "@/lib/types";
+
+const L = 1e9;
+
+function SolIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden className="sol-ico">
+      <path fill="currentColor" d="M5 4h17l-3.5 4H1.5zM1.5 10H19l3.5 4H5zM5 16h17l-3.5 4H1.5z" />
+    </svg>
+  );
+}
+
+/** Hover shows USD; leave shows SOL. No broken attribute text. */
+function HoverMoney({ sol, signed = false, className = "" }: { sol: number; signed?: boolean; className?: string }) {
+  const [showUsd, setShowUsd] = useState(false);
+  const sign = signed ? (sol > 0 ? "+" : sol < 0 ? "−" : "") : "";
+  const abs = Math.abs(sol);
+  const label = showUsd ? `${sign}${formatUsd(abs)}` : `${sign}${abs.toFixed(3)} SOL`;
+  return (
+    <span
+      className={`hover-money ${className}`}
+      onMouseEnter={() => setShowUsd(true)}
+      onMouseLeave={() => setShowUsd(false)}
+      title="Hover for USD"
+    >
+      {label}
+    </span>
+  );
+}
+
+export function ProfileView({
+  stats,
+  wagerNow: _wagerNow,
+  onClose,
+}: {
+  stats: ProfileStats;
+  wagerNow: number | null;
+  onClose: () => void;
+}) {
+  const wagered = stats.wagered / L;
+  const pnl = stats.pnl / L;
+  const up = pnl >= 0;
+  const [pfp, setPfp] = useState<string | null>(stats.pfp);
+  const [photoErr, setPhotoErr] = useState<string | null>(null);
+  const [tipOpen, setTipOpen] = useState(false);
+  const [tipSol, setTipSol] = useState("0.01");
+  const [tipBusy, setTipBusy] = useState(false);
+  const [tipMsg, setTipMsg] = useState<string | null>(null);
+  const [tipErr, setTipErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPfp(stats.pfp || localStorage.getItem(`solzino-pfp-${stats.pid}`));
+  }, [stats.pid, stats.pfp]);
+
+  function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPhotoErr(null);
+    void savePfp(stats.pid, file).then(setPfp).catch((err) => {
+      setPhotoErr(err instanceof Error ? err.message : "Could not save that photo.");
+    });
+  }
+
+  async function sendTip(e: React.FormEvent) {
+    e.preventDefault();
+    setTipErr(null);
+    setTipMsg(null);
+    const sol = Number(tipSol);
+    if (!Number.isFinite(sol) || sol < 0.001) {
+      setTipErr("Tips start at 0.001 SOL.");
+      return;
+    }
+    const pay = getPayTip();
+    if (!pay) {
+      setTipErr("Sign in to tip.");
+      return;
+    }
+    setTipBusy(true);
+    try {
+      await pay(stats.pid, sol);
+      setTipMsg(`Tipped ${sol} SOL. They have to play it in the jackpot.`);
+    } catch (err) {
+      setTipErr(err instanceof Error ? err.message : "Could not send that tip.");
+    } finally {
+      setTipBusy(false);
+    }
+  }
+
+  const ownTip = stats.self ? (stats.tipBalance ?? 0) / L : 0;
+
+  return (
+    <div className="rc-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <article className="pf-card" role="dialog" aria-modal="true" aria-label={`${stats.name} profile`}>
+        <div className="pf-card-glow" aria-hidden />
+        <button type="button" className="pf-x" onClick={onClose} aria-label="Close">
+          ×
+        </button>
+
+        <header className="pf-card-head">
+          {pfp ? (
+            <img src={pfp} alt="" className="pf-pfp" />
+          ) : (
+            <Mark name={stats.name} hue={stats.hue} size={56} />
+          )}
+          <div>
+            <h3>{stats.name}</h3>
+            <p>{stats.self ? "Your stats" : "Player stats"}</p>
+            {stats.self && (
+              <label className="pf-upload">
+                Change photo
+                <input type="file" accept="image/*" onChange={onPick} hidden />
+              </label>
+            )}
+            {photoErr && <p className="err">{photoErr}</p>}
+          </div>
+        </header>
+
+        <div className="pf-card-metrics">
+          <div className="pf-metric">
+            <span className="pf-metric-label">
+              <SolIcon /> Solana wagered
+            </span>
+            <strong>
+              <HoverMoney sol={wagered} />
+            </strong>
+          </div>
+          <div className="pf-metric">
+            <span className="pf-metric-label">
+              <SolIcon /> Net profit
+            </span>
+            <strong className={up ? "up" : "down"}>
+              <HoverMoney sol={pnl} signed />
+            </strong>
+          </div>
+        </div>
+
+        {stats.self && ownTip > 0 && (
+          <p className="pf-tip-note">
+            You have {ownTip.toFixed(3)} SOL in tip vouchers. Open notifications, tap one, then Join jackpot. Needs 1x playthrough. A win pays your wallet.
+          </p>
+        )}
+
+        {!stats.self && !stats.bot && !tipOpen && (
+          <button type="button" className="pf-tip-btn" onClick={() => setTipOpen(true)}>Tip</button>
+        )}
+
+        {!stats.self && !stats.bot && tipOpen && (
+          <form className="pf-tip" onSubmit={(e) => void sendTip(e)}>
+            <p>They get a voucher. Needs 1x playthrough. A win pays their wallet.</p>
+            <div className="pf-tip-row">
+              <input
+                inputMode="decimal"
+                value={tipSol}
+                onChange={(e) => setTipSol(e.target.value)}
+                aria-label="Tip amount in SOL"
+              />
+              <span>SOL</span>
+              <button type="submit" disabled={tipBusy}>{tipBusy ? "Sending…" : "Send"}</button>
+            </div>
+            {tipErr && <p className="err">{tipErr}</p>}
+            {tipMsg && <p className="pf-tip-ok">{tipMsg}</p>}
+          </form>
+        )}
+      </article>
+    </div>
+  );
+}

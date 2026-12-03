@@ -1,0 +1,150 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+type PayoutIssue = {
+  id: number;
+  payout: number;
+  status: string;
+  sig: string | null;
+  winner: string | null;
+  winnerPid: string | null;
+  settledAt: number | null;
+  error: string | null;
+};
+
+type Stats = {
+  fees: number;
+  rounds: number;
+  volume: number;
+  maintenance: boolean;
+  bans: { pid: string; reason: string; at: number }[];
+  payouts: PayoutIssue[];
+  houseLamports: number | null;
+  houseAddress: string | null;
+};
+
+const L = 1e9;
+
+export default function AdminPage() {
+  const [key, setKey] = useState("");
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [banPid, setBanPid] = useState("");
+  const [banReason, setBanReason] = useState("");
+
+  async function load(k = key) {
+    setErr(null);
+    const res = await fetch("/api/admin", { headers: { "x-admin-key": k } });
+    const data = await res.json();
+    if (!res.ok) return setErr(data.error ?? "Failed");
+    setStats(data);
+  }
+
+  async function act(body: Record<string, unknown>) {
+    const res = await fetch("/api/admin", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-admin-key": key },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) return setErr(data.error ?? "Failed");
+    await load();
+  }
+
+  useEffect(() => {
+    const saved = localStorage.getItem("solzino-admin");
+    if (saved) {
+      setKey(saved);
+      void load(saved);
+    }
+  }, []);
+
+  if (!stats) {
+    return (
+      <div style={{ minHeight: "100vh", background: "#0a0518", color: "#f4f1ff", display: "grid", placeItems: "center" }}>
+        <form onSubmit={(e) => { e.preventDefault(); localStorage.setItem("solzino-admin", key); void load(); }} style={{ display: "flex", flexDirection: "column", gap: 12, width: 280 }}>
+          <h2>Admin</h2>
+          <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Admin key" style={{ padding: 12, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+          <button type="submit" style={{ padding: 12, borderRadius: 8, background: "#7c5cff", color: "#fff", border: 0, fontWeight: 700 }}>Enter</button>
+          {err && <p style={{ color: "#ff6b6b" }}>{err}</p>}
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ minHeight: "100vh", background: "#0a0518", color: "#f4f1ff", padding: 32, fontFamily: "system-ui" }}>
+      <h1>Solzino Admin</h1>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16, margin: "24px 0" }}>
+        <Stat label="House fees" value={`${(stats.fees / L).toFixed(3)} SOL`} />
+        <Stat label="Settled rounds" value={String(stats.rounds)} />
+        <Stat label="Total volume" value={`${(stats.volume / L).toFixed(3)} SOL`} />
+        <Stat label="Maintenance" value={stats.maintenance ? "ON" : "OFF"} />
+        <Stat label="Payout problems" value={String(stats.payouts.length)} />
+        <Stat label="House wallet" value={stats.houseLamports == null ? "unknown" : `${(stats.houseLamports / L).toFixed(4)} SOL`} />
+      </div>
+
+      <section style={{ marginBottom: 32 }}>
+        <h2>Payouts</h2>
+        <p style={{ color: "#9a92ba" }}>
+          Rounds whose prize has not been sent. A failed payout stays here and retries on its own.
+          {stats.houseAddress ? ` House: ${stats.houseAddress}` : ""}
+        </p>
+        {stats.payouts.length === 0 ? <p style={{ color: "#9a92ba" }}>No payout problems.</p> : (
+          <ul style={{ listStyle: "none", padding: 0 }}>
+            {stats.payouts.map((p) => (
+              <li key={p.id} style={{ padding: "12px 0", borderBottom: "1px solid #222" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}>
+                  <strong>Round {p.id} · {(p.payout / L).toFixed(4)} SOL · {p.status}</strong>
+                  <button type="button" onClick={() => act({ action: "retry-payout", roundId: p.id })} style={{ padding: "8px 12px", borderRadius: 8, background: "#2a2150", color: "#fff", border: "1px solid #444", fontWeight: 700 }}>Retry</button>
+                </div>
+                <div style={{ color: "#c8c0e0", marginTop: 4 }}>{p.winner ?? "unknown"} ({p.winnerPid ?? "no pid"})</div>
+                {p.error && <div style={{ color: "#ffb4b4", marginTop: 4 }}>{p.error}</div>}
+                {p.sig && <div style={{ color: "#9a92ba", marginTop: 4, wordBreak: "break-all" }}>sig {p.sig}</div>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section style={{ marginBottom: 32 }}>
+        <h2>Maintenance</h2>
+        <p style={{ color: "#9a92ba" }}>When on, nobody can place bets.</p>
+        <button type="button" onClick={() => act({ action: "maintenance", on: !stats.maintenance })} style={{ padding: "10px 18px", borderRadius: 10, background: stats.maintenance ? "#3a1a1a" : "#1a3a2a", color: "#fff", border: "1px solid #444", fontWeight: 700 }}>
+          {stats.maintenance ? "Turn off" : "Turn on"}
+        </button>
+      </section>
+
+      <section>
+        <h2>Bans</h2>
+        <p style={{ color: "#9a92ba" }}>Banned users cannot bet. Outcomes stay fair — no force win/lose.</p>
+        <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
+          <input value={banPid} onChange={(e) => setBanPid(e.target.value)} placeholder="Player id (pid)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+          <input value={banReason} onChange={(e) => setBanReason(e.target.value)} placeholder="Reason" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+          <button type="button" onClick={() => { void act({ action: "ban", pid: banPid, reason: banReason }); setBanPid(""); setBanReason(""); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#5a2a2a", color: "#fff", border: 0, fontWeight: 700 }}>Ban</button>
+        </div>
+        {stats.bans.length === 0 ? <p style={{ color: "#9a92ba" }}>No bans.</p> : (
+          <ul style={{ listStyle: "none", padding: 0 }}>
+            {stats.bans.map((b) => (
+              <li key={b.pid} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #222" }}>
+                <span>{b.pid} — {b.reason || "no reason"}</span>
+                <button type="button" onClick={() => act({ action: "unban", pid: b.pid })} style={{ background: "none", border: 0, color: "#a995ff", cursor: "pointer" }}>Unban</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      {err && <p style={{ color: "#ff6b6b", marginTop: 16 }}>{err}</p>}
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div style={{ background: "#140a28", border: "1px solid #2a1a50", borderRadius: 14, padding: 16 }}>
+      <div style={{ color: "#9a92ba", fontSize: 13 }}>{label}</div>
+      <div style={{ fontSize: 22, fontWeight: 800 }}>{value}</div>
+    </div>
+  );
+}

@@ -1,0 +1,877 @@
+import { createHash, randomBytes } from "node:crypto";
+import { computeOutcome, sha256Hex, type Proof } from "../fair";
+import { HASH_BEAT_MS, LAND_MS, SPIN_MS } from "../game";
+import type { ChatLine, Notice, ProfileStats, PublicBet, ServerState, WinInfo } from "../types";
+import { chain } from "./chain";
+import {
+  ApiError, DEMO_BOTS, DEV_CREDIT, FEE_BPS, LAMPORTS, MAX_BET, MAX_WITHDRAW, MIN_BET, MIN_WITHDRAW,
+  HASH_LEAD, NETWORK, ROUND_MS, SHOW_MS, assertEnabled,
+} from "./config";
+import { db, tx } from "./db";
+
+type RoundRow = {
+  id: number; status: ServerState["round"]["status"]; seed: string; seed_hash: string; created_at: number;
+  ends_at: number | null; target_slot: number | null; lock_at: number | null; draw_slot: number | null;
+  blockhash: string | null; digest: string | null; ticket: number | null; total: number | null;
+  fee: number | null; payout: number | null; winner_pid: string | null; winner_name: string | null;
+  winner_hue: number | null; winner_lamports: number | null; settled_at: number | null;
+  payout_sig: string | null; payout_status: string | null;
+};
+type BetRow = { id: number; round_id: number; pid: string; name: string; hue: number; did: string | null; lamports: number; at: number; payer: string | null };
+type UserRow = {
+  did: string; pid: string; name: string; hue: number; deposit_code: string; balance: number;
+  wallet: string | null; username_set: number | null; pfp: string | null;
+  tip_balance?: number; playthrough?: number;
+};
+
+const now = () => Date.now();
+const one = <T>(sql: string, ...args: unknown[]) => db().prepare(sql).get(...args) as T | undefined;
+const all = <T>(sql: string, ...args: unknown[]) => db().prepare(sql).all(...args) as T[];
+const run = (sql: string, ...args: unknown[]) => db().prepare(sql).run(...args);
+
+/* ---------- users and balances ---------- */
+
+export function ensureUser(did: string): UserRow {
+  const existing = one<UserRow>("SELECT * FROM users WHERE did = ?", did);
+  if (existing) return existing;
+  const h = createHash("sha256").update(did).digest("hex");
+  run(
+    "INSERT OR IGNORE INTO users(did, pid, name, hue, deposit_code, balance, created_at) VALUES(?,?,?,?,?,0,?)",
+    did, h.slice(0, 12), `player_${h.slice(0, 4)}`, parseInt(h.slice(4, 8), 16) % 360, `sz-${randomBytes(6).toString("hex")}`, now(),
+  );
+  return one<UserRow>("SELECT * FROM users WHERE did = ?", did)!;
+}
+
+const ledgerHas = (kind: string, ref: string) => !!one("SELECT 1 FROM ledger WHERE kind = ? AND ref = ?", kind, ref);
+
+function credit(did: string, kind: string, lamports: number, ref: string) {
+  run("INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)", did, kind, lamports, ref, now());
+  run("UPDATE users SET balance = balance + ? WHERE did = ?", lamports, did);
+}
+
+function debit(did: string, kind: string, lamports: number, ref: string) {
+  const res = run("UPDATE users SET balance = balance - ? WHERE did = ? AND balance >= ?", lamports, did, lamports);
+  if (Number(res.changes) !== 1) throw new ApiError("Not enough game balance. Add funds first.");
+  run("INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)", did, kind, -lamports, ref, now());
+}
+
+export const getBalance = (did: string) => ensureUser(did).balance;
+
+/* ---------- rounds ---------- */
+
+const currentRound = () => one<RoundRow>("SELECT * FROM rounds ORDER BY id DESC LIMIT 1");
+const roundBets = (id: number) => all<BetRow>("SELECT * FROM bets WHERE round_id = ? ORDER BY id", id);
+
+async function createRound() {
+  const seed = randomBytes(32).toString("hex");
+  run("INSERT INTO rounds(status, seed, seed_hash, created_at) VALUES('open', ?, ?, ?)", seed, await sha256Hex(seed), now());
+}
+
+let running: Promise<void> | null = null;
+let lastBlockTry = 0;
+
+/** Moves the current round forward. Safe to call from every request. */
+export function tick() {
+  if (!running) running = doTick().catch((err) => console.error("[solzino] tick failed:", err)).finally(() => { running = null; });
+  return running;
+}
+
+async function retryOpenPayouts() {
+  const due = all<{ id: number; payout: number; winner_pid: string; settled_at: number | null }>(
+    `SELECT id, payout, winner_pid, settled_at FROM rounds
+     WHERE status='settled' AND payout > 0 AND winner_pid IS NOT NULL
+       AND payout_status IN ('pending','failed','submitted')
+     ORDER BY id ASC LIMIT 3`,
+  );
+  const t = now();
+  for (const row of due) {
+    if (t < (row.settled_at ?? 0) + HASH_BEAT_MS + SPIN_MS + LAND_MS + 1_200) continue;
+    const winner = one<{ did: string }>(
+      "SELECT did FROM bets WHERE round_id = ? AND pid = ? AND did IS NOT NULL LIMIT 1",
+      row.id, row.winner_pid,
+    );
+    if (winner?.did) await tryOnChainPayout(row.id, winner.did, row.payout, row.winner_pid);
+  }
+}
+
+async function doTick() {
+  await retryOpenPayouts();
+  const r = currentRound();
+  if (!r) return void (await createRound());
+  const t = now();
+
+  if (r.status === "open") {
+    const players = one<{ c: number }>("SELECT COUNT(DISTINCT pid) AS c FROM bets WHERE round_id = ?", r.id)!.c;
+    if (players >= 2) {
+      run("UPDATE rounds SET status='countdown', ends_at=? WHERE id=? AND status='open'", t + ROUND_MS, r.id);
+    }
+    return;
+  }
+  if (r.status === "countdown") {
+    // Stay open for the full 50s. The result block is picked only after the timer hits 0.
+    if (t < (r.ends_at ?? 0)) return;
+    const slot = await chain.getSlot();
+    run(
+      "UPDATE rounds SET status='locked', lock_at=?, target_slot=? WHERE id=? AND status='countdown'",
+      t, slot + HASH_LEAD, r.id,
+    );
+    return;
+  }
+  if (r.status === "locked") {
+    // Rounds locked by the old early-slot rule can still be aimed well into the future. Mine the next block instead.
+    const slot = await chain.getSlot();
+    if ((r.target_slot ?? 0) > slot + 15) {
+      run("UPDATE rounds SET target_slot=? WHERE id=? AND status='locked'", slot + HASH_LEAD, r.id);
+      return;
+    }
+    if (t - lastBlockTry < 1500) return;
+    lastBlockTry = t;
+    const res = await chain.blockhashFor(r.target_slot ?? 0);
+    if (res && "blockhash" in res) return void (await settle(r, res));
+    if ((res && "skipped" in res) || t - (r.lock_at ?? t) > 5 * 60_000) voidRound(r.id);
+    return;
+  }
+  if (r.status === "settled") {
+    // Next round opens about two seconds after the reel lands. Unpaid pots keep retrying after that.
+    if (t >= (r.settled_at ?? 0) + HASH_BEAT_MS + SPIN_MS + LAND_MS + 2_800) await createRound();
+  }
+}
+
+/**
+ * Finalize a locked round.
+ *
+ * Money model (house wallet):
+ * - Pot = sum of all bets this round (outcome.total). That full amount is what we split.
+ * - House keeps fee = pot * FEE_BPS / 10000 (10% by default) — stays in the site wallet.
+ * - Winner gets payout = pot - fee (90%) — credited to their game balance, then
+ *   sent on-chain to their linked wallet when possible (not 90% of the whole house balance).
+ */
+async function settle(r: RoundRow, res: { slot: number; blockhash: string }) {
+  const bets = roundBets(r.id);
+  if (bets.length === 0) {
+    voidRound(r.id);
+    return;
+  }
+
+  const outcome = await computeOutcome(
+    r.seed,
+    res.blockhash,
+    r.id,
+    bets.map((b) => ({ pid: b.pid, lamports: b.lamports })),
+  );
+
+  // Full pot at the end of the round — never use house wallet balance for this.
+  const potTotal = outcome.total;
+  const fee = Math.floor((potTotal * FEE_BPS) / 10_000);
+  const payout = potTotal - fee;
+
+  const winnerBets = bets.filter((b) => b.pid === outcome.winnerPid);
+  const first = winnerBets[0];
+  if (!first) {
+    voidRound(r.id);
+    return;
+  }
+  const winnerLamports = winnerBets.reduce((s, b) => s + b.lamports, 0);
+
+  // 1) Lock settlement numbers. No separate "game balance" — winners are paid to their Privy wallet.
+  const settled = tx(() => {
+    const upd = run(
+      `UPDATE rounds SET status='settled', draw_slot=?, blockhash=?, digest=?, ticket=?, total=?, fee=?, payout=?,
+       winner_pid=?, winner_name=?, winner_hue=?, winner_lamports=?, settled_at=?, payout_status='pending'
+       WHERE id=? AND status='locked'`,
+      res.slot, res.blockhash, outcome.digest, outcome.ticket, potTotal, fee, payout,
+      outcome.winnerPid, first.name, first.hue, winnerLamports, now(), r.id,
+    );
+    if (Number(upd.changes) !== 1) return false;
+    if (!ledgerHas("house_fee", `r${r.id}`)) {
+      run(
+        "INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)",
+        "HOUSE", "house_fee", fee, `r${r.id}`, now(),
+      );
+    }
+    return true;
+  });
+  if (!settled) return;
+
+  if (!first.did) {
+    // Bot win — nothing to send on-chain.
+    run("UPDATE rounds SET payout_status='ledger' WHERE id=?", r.id);
+  }
+}
+
+/** Pay the wallet that signed this round's bet. A later wallet change cannot redirect it. */
+function payoutAddressFor(did: string, roundId: number, winnerPid: string): string | null {
+  const payer = one<{ payer: string | null }>(
+    "SELECT payer FROM bets WHERE round_id = ? AND pid = ? AND payer IS NOT NULL LIMIT 1",
+    roundId, winnerPid,
+  );
+  if (payer?.payer && chain.isValidAddress(payer.payer)) return payer.payer;
+  const user = one<UserRow>("SELECT * FROM users WHERE did = ?", did);
+  if (user?.wallet && chain.isValidAddress(user.wallet)) return user.wallet;
+  const last = one<{ to_addr: string }>(
+    "SELECT to_addr FROM withdrawals WHERE did = ? AND status = 'sent' ORDER BY id DESC LIMIT 1",
+    did,
+  );
+  if (last?.to_addr && chain.isValidAddress(last.to_addr)) return last.to_addr;
+  return null;
+}
+
+const payoutRetryAt = new Map<number, number>();
+const payoutSentAt = new Map<number, number>();
+const payoutLastError = new Map<number, string>();
+
+function markPayoutSent(roundId: number, did: string, amount: number, sig: string) {
+  if (!ledgerHas("payout_sent", `r${roundId}`)) {
+    run(
+      "INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)",
+      did, "payout_sent", amount, `r${roundId}`, now(),
+    );
+  }
+  run("UPDATE withdrawals SET status='sent' WHERE sig=?", sig);
+  run("UPDATE rounds SET payout_status='sent', payout_sig=? WHERE id=?", sig, roundId);
+  payoutLastError.delete(roundId);
+}
+
+/**
+ * Send exactly `amount` lamports (the 90% pot share) to the winner's wallet.
+ * Does NOT send a percentage of the house wallet balance.
+ */
+async function tryOnChainPayout(roundId: number, did: string, amount: number, winnerPid: string) {
+  if (ledgerHas("payout_sent", `r${roundId}`)) {
+    run("UPDATE rounds SET payout_status='sent' WHERE id=?", roundId);
+    return;
+  }
+  if (ledgerHas("payout_credit", `r${roundId}`)) {
+    run("UPDATE rounds SET payout_status='ledger' WHERE id=? AND payout_status != 'sent'", roundId);
+    return;
+  }
+  if (now() < (payoutRetryAt.get(roundId) ?? 0)) return;
+
+  const row = one<{ payout_sig: string | null; payout_status: string | null }>(
+    "SELECT payout_sig, payout_status FROM rounds WHERE id = ?",
+    roundId,
+  );
+  if (row?.payout_sig) {
+    let st: "confirmed" | "failed" | "pending" = "pending";
+    try {
+      st = await chain.txStatus(row.payout_sig);
+    } catch (err) {
+      console.error("[solzino] payout status check failed, will retry:", err);
+      payoutRetryAt.set(roundId, now() + 8_000);
+      return;
+    }
+    if (st === "confirmed") {
+      payoutSentAt.delete(roundId);
+      markPayoutSent(roundId, did, amount, row.payout_sig);
+      return;
+    }
+    if (st === "pending") {
+      const since = payoutSentAt.get(roundId) ?? now();
+      payoutSentAt.set(roundId, since);
+      // A signature that never lands (dropped or expired blockhash) is sent again.
+      if (now() - since < 45_000) return;
+    }
+    payoutSentAt.delete(roundId);
+    run("UPDATE rounds SET payout_sig=NULL, payout_status='failed' WHERE id=? AND payout_status!='sent'", roundId);
+  }
+
+  const to = payoutAddressFor(did, roundId, winnerPid);
+  if (!to || !chain.houseAddress()) {
+    creditPotShare(roundId, did, amount);
+    return;
+  }
+
+  let sig: string;
+  try {
+    sig = await chain.sendSol(to, amount);
+  } catch (err) {
+    console.error("[solzino] on-chain pot payout failed, will retry:", err);
+    payoutLastError.set(roundId, err instanceof Error ? err.message.slice(0, 180) : "Payout failed");
+    run("UPDATE rounds SET payout_status='failed' WHERE id=? AND payout_status!='sent'", roundId);
+    // A short house wallet fails before anything is broadcast. Don't open a new withdrawal row every retry.
+    payoutRetryAt.set(roundId, now() + 30_000);
+    return;
+  }
+
+  run(
+    "INSERT INTO withdrawals(did, to_addr, lamports, status, sig, at) VALUES(?,?,?,'pending',?,?)",
+    did, to, amount, sig, now(),
+  );
+  // Save the signature before we know it confirmed, so a retry confirms this send instead of paying again.
+  run("UPDATE rounds SET payout_status='submitted', payout_sig=? WHERE id=?", sig, roundId);
+  payoutSentAt.set(roundId, now());
+}
+
+/** Credit the 90% pot share once when it cannot be sent on-chain. */
+function creditPotShare(roundId: number, did: string, amount: number) {
+  if (ledgerHas("payout_sent", `r${roundId}`) || ledgerHas("payout_credit", `r${roundId}`)) {
+    run("UPDATE rounds SET payout_status='ledger' WHERE id=? AND payout_status != 'sent'", roundId);
+    return;
+  }
+  tx(() => {
+    if (ledgerHas("payout_sent", `r${roundId}`) || ledgerHas("payout_credit", `r${roundId}`)) return;
+    credit(did, "payout_credit", amount, `r${roundId}`);
+    run("UPDATE rounds SET payout_status='ledger' WHERE id=?", roundId);
+  });
+}
+
+const MAX_PFP = 48_000;
+
+/** Save a small profile photo so every player can see it, not just this browser. */
+export function setPfp(did: string, raw: string) {
+  const pfp = raw.trim();
+  if (!/^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=\s]+$/i.test(pfp) || pfp.length > MAX_PFP) {
+    throw new ApiError("That photo could not be saved. Use a smaller image.");
+  }
+  ensureUser(did);
+  run("UPDATE users SET pfp = ? WHERE did = ?", pfp, did);
+  return pfp;
+}
+
+function pfpFor(pid: string | null | undefined) {
+  if (!pid) return null;
+  return one<{ pfp: string | null }>("SELECT pfp FROM users WHERE pid = ?", pid)?.pfp ?? null;
+}
+
+/** Set or change the display username. */
+export function setUsername(did: string, raw: string) {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 20) throw new ApiError("Username must be 2–20 characters.");
+  if (!/^[a-zA-Z0-9_ ]+$/.test(name)) throw new ApiError("Username can only use letters, numbers, spaces, and underscores.");
+  const user = ensureUser(did);
+  const taken = one<{ did: string }>("SELECT did FROM users WHERE lower(name) = lower(?) AND did != ?", name, did);
+  if (taken) throw new ApiError("That username is taken.");
+  run("UPDATE users SET name = ?, username_set = 1 WHERE did = ?", name, did);
+  return name;
+}
+
+/** Save preferred payout wallet (used for auto 90% pot sends). */
+export function setPayoutWallet(did: string, address: string) {
+  assertEnabled();
+  const to = address.trim();
+  if (!chain.isValidAddress(to)) throw new ApiError("That is not a valid Solana address.");
+  ensureUser(did);
+  run("UPDATE users SET wallet = ? WHERE did = ?", to, did);
+  return to;
+}
+
+function voidRound(id: number) {
+  tx(() => {
+    const upd = run("UPDATE rounds SET status='void', settled_at=? WHERE id=? AND status IN ('locked','countdown','open')", now(), id);
+    if (Number(upd.changes) !== 1) return;
+    const owed = all<{ did: string; sum: number }>("SELECT did, SUM(lamports) AS sum FROM bets WHERE round_id=? AND did IS NOT NULL GROUP BY did", id);
+    for (const o of owed) credit(o.did, "refund", o.sum, `r${id}:${o.did}`);
+  });
+}
+
+
+/* ---------- admin ---------- */
+
+export function isMaintenance(): boolean {
+  const row = one<{ value: string }>("SELECT value FROM settings WHERE key = 'maintenance'");
+  return row?.value === "1";
+}
+
+export function setMaintenance(on: boolean) {
+  run("INSERT INTO settings(key, value) VALUES('maintenance', ?) ON CONFLICT(key) DO UPDATE SET value = ?", on ? "1" : "0", on ? "1" : "0");
+}
+
+export function isBanned(pid: string): boolean {
+  return !!one("SELECT 1 FROM bans WHERE pid = ?", pid);
+}
+
+export function banUser(pid: string, reason = "") {
+  run("INSERT OR REPLACE INTO bans(pid, reason, at) VALUES(?,?,?)", pid, reason, now());
+}
+
+export function unbanUser(pid: string) {
+  run("DELETE FROM bans WHERE pid = ?", pid);
+}
+
+export function listBans() {
+  return all<{ pid: string; reason: string; at: number }>("SELECT pid, reason, at FROM bans ORDER BY at DESC");
+}
+
+export type PayoutIssue = {
+  id: number;
+  payout: number;
+  status: string;
+  sig: string | null;
+  winner: string | null;
+  winnerPid: string | null;
+  settledAt: number | null;
+  error: string | null;
+};
+
+/** Settled rounds whose SOL has not reached the winner yet. */
+export function payoutIssues(): PayoutIssue[] {
+  const rows = all<{
+    id: number; payout: number; payout_status: string | null; payout_sig: string | null;
+    winner_name: string | null; winner_pid: string | null; settled_at: number | null;
+  }>(
+    `SELECT id, payout, payout_status, payout_sig, winner_name, winner_pid, settled_at
+     FROM rounds
+     WHERE status = 'settled' AND COALESCE(payout, 0) > 0
+       AND COALESCE(payout_status, 'pending') NOT IN ('sent', 'ledger')
+     ORDER BY id DESC LIMIT 30`,
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    payout: row.payout,
+    status: row.payout_status ?? "pending",
+    sig: row.payout_sig,
+    winner: row.winner_name,
+    winnerPid: row.winner_pid,
+    settledAt: row.settled_at,
+    error: payoutLastError.get(row.id) ?? null,
+  }));
+}
+
+/** Skip the wait and try the on-chain payout again. Does not change who won. */
+export async function retryPayout(roundId: number) {
+  const row = one<{ id: number; payout: number | null; winner_pid: string | null; payout_status: string | null }>(
+    "SELECT id, payout, winner_pid, payout_status FROM rounds WHERE id = ? AND status = 'settled'",
+    roundId,
+  );
+  if (!row?.payout || !row.winner_pid) throw new ApiError("That round has no payout to send.");
+  if (row.payout_status === "sent") throw new ApiError("That payout already went out.");
+  const winner = one<{ did: string }>(
+    "SELECT did FROM bets WHERE round_id = ? AND pid = ? AND did IS NOT NULL LIMIT 1",
+    row.id, row.winner_pid,
+  );
+  if (!winner?.did) throw new ApiError("No account is tied to that winner.");
+  payoutRetryAt.delete(row.id);
+  await tryOnChainPayout(row.id, winner.did, row.payout, row.winner_pid);
+}
+
+export function adminStats() {
+  const fees = one<{ s: number }>("SELECT COALESCE(SUM(lamports),0) AS s FROM ledger WHERE kind = 'house_fee'")?.s ?? 0;
+  const rounds = one<{ c: number }>("SELECT COUNT(*) AS c FROM rounds WHERE status = 'settled'")?.c ?? 0;
+  const volume = one<{ s: number }>("SELECT COALESCE(SUM(total),0) AS s FROM rounds WHERE status = 'settled'")?.s ?? 0;
+  return { fees, rounds, volume, maintenance: isMaintenance() };
+}
+
+/* ---------- play-money bots (test networks only) ---------- */
+
+const BOTS: [string, number][] = [["Mara", 16], ["Kite", 158], ["Nox", 222], ["Vela", 336], ["Jun", 46], ["Orin", 198]];
+const BOT_BETS = [0.05, 0.1, 0.25, 0.5, 1];
+
+function addBots(roundId: number) {
+  const picks = [...BOTS].sort(() => Math.random() - 0.5).slice(0, 2 + Math.floor(Math.random() * 2));
+  for (const [name, hue] of picks) {
+    const lamports = Math.round(BOT_BETS[Math.floor(Math.random() * BOT_BETS.length)] * LAMPORTS);
+    run("INSERT INTO bets(round_id, pid, name, hue, did, lamports, at) VALUES(?,?,?,?,NULL,?,?)", roundId, `bot_${name.toLowerCase()}`, name, hue, lamports, now());
+  }
+}
+
+/* ---------- player actions ---------- */
+
+/**
+ * Join the pot. Real play: `sig` is a Solana tx that sent `lamports` from the player's
+ * Privy wallet to the house wallet. There is no separate "game balance" — the Privy
+ * wallet is the player's balance.
+ *
+ * Demo/dev only: without `sig`, falls back to internal ledger if DEV_CREDIT is on.
+ */
+export async function placeBet(did: string, lamports: number, sig?: string | null, noticeId?: number | null) {
+  assertEnabled();
+  if (isMaintenance()) throw new ApiError("The game is under maintenance. Betting is paused.", 503);
+  const user = ensureUser(did);
+  if (isBanned(user.pid)) throw new ApiError("Your account is banned.", 403);
+  if (!Number.isSafeInteger(lamports) || lamports < MIN_BET || lamports > MAX_BET) {
+    throw new ApiError(`Bets must be between ${MIN_BET / LAMPORTS} and ${MAX_BET / LAMPORTS} SOL.`);
+  }
+  await tick();
+
+  const hasSig = typeof sig === "string" && sig.length > 32;
+  let paidLamports = 0;
+  let payer = user.wallet;
+  let parked = false;
+
+  // Wallet covers only what the tip balance does not. Tip SOL is already at the house.
+  if (hasSig) {
+    if (one("SELECT 1 FROM seen_sigs WHERE sig = ?", sig)) {
+      throw new ApiError("That payment was already used.", 400);
+    }
+    const paid = await chain.verifyIncomingTx(sig!);
+    if (!paid.memo || paid.memo.trim() !== user.deposit_code) {
+      throw new ApiError("That payment is not tagged for your account.", 400);
+    }
+    const signer = paid.feePayer || paid.from;
+    if (!signer || !chain.isValidAddress(signer)) {
+      throw new ApiError("Could not read the wallet that signed that payment.", 400);
+    }
+    // First payment links the wallet. A later payment never retargets it — the round pays bets.payer.
+    if (!user.wallet) run("UPDATE users SET wallet = ? WHERE did = ?", signer, did);
+    payer = signer;
+    paidLamports = paid.lamports;
+  }
+
+  tx(() => {
+    const r = currentRound();
+    const open = r && (r.status === "open" || (r.status === "countdown" && now() < (r.ends_at ?? 0)));
+    if (!r || !open) throw new ApiError("Betting is closed for this round. The next one opens in a few seconds.");
+    const row = one<UserRow>("SELECT * FROM users WHERE did = ?", did);
+    // A tip is spent only when the player taps that voucher and then joins.
+    let fromTip = 0;
+    if (noticeId != null) {
+      const note = one<{ lamports: number; played: number }>(
+        "SELECT lamports, COALESCE(played, 0) AS played FROM notices WHERE id = ? AND did = ? AND kind = 'tip'",
+        noticeId, did,
+      );
+      if (!note) throw new ApiError("That tip voucher is gone.", 400);
+      const leftOnVoucher = Math.max(0, note.lamports - Number(note.played ?? 0));
+      fromTip = Math.min(leftOnVoucher, Number(row?.tip_balance ?? 0), lamports);
+      if (fromTip <= 0) throw new ApiError("That voucher is already played.", 400);
+    }
+    const fromWallet = lamports - fromTip;
+
+    if (hasSig && paidLamports !== fromWallet) {
+      // Keep the SOL at the house as tip balance. Leaving the sig unseen would let the
+      // deposit scanner turn it into cash-out balance.
+      const seen = run("INSERT OR IGNORE INTO seen_sigs(sig) VALUES(?)", sig);
+      if (Number(seen.changes) !== 1) throw new ApiError("That payment was already used.", 400);
+      run(
+        "UPDATE users SET tip_balance = tip_balance + ?, playthrough = playthrough + ? WHERE did = ?",
+        paidLamports, paidLamports, did,
+      );
+      run("INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)", did, "tip_in", paidLamports, sig, now());
+      parked = true;
+      return;
+    }
+    if (fromWallet > 0 && hasSig) {
+      const seen = run("INSERT OR IGNORE INTO seen_sigs(sig) VALUES(?)", sig);
+      if (Number(seen.changes) !== 1) throw new ApiError("That payment was already used.", 400);
+      run(
+        "INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)",
+        did, "bet_pay", -fromWallet, sig, now(),
+      );
+    } else if (fromWallet > 0) {
+      if (!DEV_CREDIT) throw new ApiError("Send the rest of the bet from your Solana wallet to join the pot.", 400);
+      debit(did, "bet", fromWallet, `bet-${r.id}-${randomBytes(4).toString("hex")}`);
+    }
+
+    if (fromTip > 0) {
+      const spent = run(
+        "UPDATE users SET tip_balance = tip_balance - ?, playthrough = MAX(0, playthrough - ?) WHERE did = ? AND tip_balance >= ?",
+        fromTip, fromTip, did, fromTip,
+      );
+      if (Number(spent.changes) !== 1) throw new ApiError("Tip balance changed. Try again.");
+      if (noticeId != null) {
+        run("UPDATE notices SET played = played + ? WHERE id = ? AND did = ?", fromTip, noticeId, did);
+      }
+      run(
+        "INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)",
+        did, "tip_wager", -fromTip, `tw-${r.id}-${randomBytes(4).toString("hex")}`, now(),
+      );
+    }
+
+    run(
+      "INSERT INTO bets(round_id, pid, name, hue, did, lamports, at, payer) VALUES(?,?,?,?,?,?,?,?)",
+      r.id, user.pid, user.name, user.hue, did, lamports, now(), payer,
+    );
+    if (DEMO_BOTS && r.status === "open" && !one("SELECT 1 FROM bets WHERE round_id=? AND did IS NULL", r.id)) addBots(r.id);
+  });
+  if (parked) {
+    throw new ApiError("That payment didn't match the bet, so it was added to your tip balance. Play it in the jackpot. It can't be withdrawn.", 400);
+  }
+  await tick();
+  return { ok: true as const };
+}
+
+/** SOL sent to the house for another player. It lands in their tip balance, never their cash-out balance. */
+export async function sendTip(fromDid: string, toPid: string, lamports: number, sig: string) {
+  assertEnabled();
+  if (isMaintenance()) throw new ApiError("The game is under maintenance.", 503);
+  const from = ensureUser(fromDid);
+  if (isBanned(from.pid)) throw new ApiError("Your account is banned.", 403);
+  if (!/^[a-z0-9_]{3,40}$/.test(toPid)) throw new ApiError("That player can't be tipped.");
+  if (from.pid === toPid) throw new ApiError("You can't tip yourself.");
+  if (toPid.startsWith("bot_")) throw new ApiError("Bots can't be tipped.");
+  const to = one<UserRow>("SELECT * FROM users WHERE pid = ?", toPid);
+  if (!to) throw new ApiError("That player isn't signed up yet.", 404);
+  if (!Number.isSafeInteger(lamports) || lamports < MIN_BET || lamports > MAX_BET) {
+    throw new ApiError(`Tips must be between ${MIN_BET / LAMPORTS} and ${MAX_BET / LAMPORTS} SOL.`);
+  }
+  if (!sig || sig.length < 32) throw new ApiError("Send the tip from your Solana wallet.");
+  if (one("SELECT 1 FROM seen_sigs WHERE sig = ?", sig)) throw new ApiError("That payment was already used.", 400);
+
+  const paid = await chain.verifyIncomingTx(sig);
+  if (paid.memo?.trim() !== `tip:${to.pid}`) throw new ApiError("That payment is not tagged as this tip.", 400);
+  if (paid.lamports !== lamports) throw new ApiError("Payment amount does not match the tip.", 400);
+  const signer = paid.feePayer || paid.from;
+  if (!signer || !chain.isValidAddress(signer)) throw new ApiError("Could not read the wallet that signed that tip.", 400);
+  if (from.wallet && signer !== from.wallet) throw new ApiError("Pay the tip from your own wallet.", 400);
+
+  tx(() => {
+    const seen = run("INSERT OR IGNORE INTO seen_sigs(sig) VALUES(?)", sig);
+    if (Number(seen.changes) !== 1) throw new ApiError("That payment was already used.", 400);
+    if (!from.wallet) run("UPDATE users SET wallet = ? WHERE did = ? AND wallet IS NULL", signer, from.did);
+    run(
+      "UPDATE users SET tip_balance = tip_balance + ?, playthrough = playthrough + ? WHERE did = ?",
+      lamports, lamports, to.did,
+    );
+    run(
+      "INSERT INTO notices(did, kind, from_name, lamports, at, seen) VALUES(?,?,?,?,?,0)",
+      to.did, "tip", from.name, lamports, now(),
+    );
+    run(
+      "INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)",
+      to.did, "tip_in", lamports, sig, now(),
+    );
+  });
+  return { ok: true as const };
+}
+
+export function markNoticesSeen(did: string) {
+  ensureUser(did);
+  run("UPDATE notices SET seen = 1 WHERE did = ? AND seen = 0", did);
+  return { ok: true as const };
+}
+
+function noticesFor(did: string): Notice[] {
+  const rows = all<{ id: number; from_name: string | null; lamports: number; played: number; at: number; seen: number }>(
+    "SELECT id, from_name, lamports, COALESCE(played, 0) AS played, at, seen FROM notices WHERE did = ? ORDER BY id DESC LIMIT 20",
+    did,
+  );
+  return rows.map((n) => ({
+    id: n.id,
+    kind: "tip" as const,
+    fromName: n.from_name || "Someone",
+    lamports: n.lamports,
+    played: Number(n.played ?? 0),
+    at: n.at,
+    seen: n.seen === 1,
+  }));
+}
+
+let lastScan = 0;
+export async function scanDeposits(did: string) {
+  assertEnabled();
+  if (now() - lastScan >= 2000) {
+    lastScan = now();
+    const found = await chain.recentDeposits((sig) => !!one("SELECT 1 FROM seen_sigs WHERE sig = ?", sig));
+    for (const f of found) {
+      tx(() => {
+        run("INSERT OR IGNORE INTO seen_sigs(sig) VALUES(?)", f.sig);
+        if (!f.memo || f.lamports <= 0) return;
+        const owner = one<{ did: string }>("SELECT did FROM users WHERE deposit_code = ?", f.memo.trim());
+        if (owner && !ledgerHas("deposit", f.sig)) credit(owner.did, "deposit", f.lamports, f.sig);
+      });
+    }
+  }
+  return getBalance(did);
+}
+
+export async function withdraw(did: string, to: string, lamports: number) {
+  assertEnabled();
+  if (!chain.isValidAddress(to)) throw new ApiError("That is not a valid Solana address.");
+  // Remember for automatic pot payouts next time they win.
+  run("UPDATE users SET wallet = ? WHERE did = ?", to, did);
+  if (!Number.isSafeInteger(lamports) || lamports < MIN_WITHDRAW || lamports > MAX_WITHDRAW) {
+    throw new ApiError(`Cash-outs must be between ${MIN_WITHDRAW / LAMPORTS} and ${MAX_WITHDRAW / LAMPORTS} SOL.`);
+  }
+  const holder = ensureUser(did);
+  if (holder.balance < lamports && Number(holder.tip_balance ?? 0) > 0) {
+    throw new ApiError("Tip balance has to be played in the jackpot. It can't be withdrawn.");
+  }
+  const id = tx(() => {
+    debit(did, "withdraw", lamports, `w-${randomBytes(6).toString("hex")}`);
+    return Number(run("INSERT INTO withdrawals(did, to_addr, lamports, status, at) VALUES(?,?,?,'pending',?)", did, to, lamports, now()).lastInsertRowid);
+  });
+  try {
+    const sig = await chain.sendSol(to, lamports);
+    run("UPDATE withdrawals SET status='sent', sig=? WHERE id=?", sig, id);
+  } catch (err) {
+    tx(() => {
+      credit(did, "withdraw_refund", lamports, `wr-${id}`);
+      run("UPDATE withdrawals SET status='failed' WHERE id=?", id);
+    });
+    throw err instanceof ApiError ? err : new ApiError("The cash-out failed, so your balance was restored.", 502);
+  }
+  return getBalance(did);
+}
+
+/** Test networks only: 1 free play-money SOL per user per clock hour. */
+export function devCredit(did: string) {
+  if (!DEV_CREDIT) throw new ApiError("Test credit is not available here.", 403);
+  ensureUser(did);
+  const ref = `dc-${did}-${Math.floor(now() / 3_600_000)}`;
+  if (ledgerHas("dev_credit", ref)) throw new ApiError("You already claimed test credit this hour. Try again next hour.");
+  tx(() => credit(did, "dev_credit", LAMPORTS, ref));
+  return getBalance(did);
+}
+
+/* ---------- read side ---------- */
+
+export function profile(pid: string, viewerDid: string | null): ProfileStats {
+  if (!/^[a-z0-9_]{3,40}$/.test(pid)) throw new ApiError("Player not found.", 404);
+  const user = one<UserRow>("SELECT * FROM users WHERE pid = ?", pid);
+  const seen = one<BetRow>("SELECT * FROM bets WHERE pid = ? ORDER BY id DESC LIMIT 1", pid);
+  if (!user && !seen) throw new ApiError("Player not found.", 404);
+  const played = one<{ wagered: number; rounds: number }>(
+    `SELECT COALESCE(SUM(b.lamports), 0) AS wagered, COUNT(DISTINCT b.round_id) AS rounds
+     FROM bets b JOIN rounds r ON r.id = b.round_id WHERE b.pid = ? AND r.status = 'settled'`, pid)!;
+  const wins = one<{ won: number; wins: number }>(
+    "SELECT COALESCE(SUM(payout), 0) AS won, COUNT(*) AS wins FROM rounds WHERE status = 'settled' AND winner_pid = ?", pid)!;
+  const self = !!user && !!viewerDid && user.did === viewerDid;
+
+  // Build cumulative PnL series from settled rounds this player joined.
+  const hist = all<{ lamports: number; winner_pid: string | null; payout: number | null }>(
+    `SELECT SUM(b.lamports) AS lamports, r.winner_pid, r.payout
+     FROM bets b JOIN rounds r ON r.id = b.round_id
+     WHERE b.pid = ? AND r.status = 'settled'
+     GROUP BY r.id
+     ORDER BY r.settled_at ASC, r.id ASC
+     LIMIT 48`,
+    pid,
+  );
+  const series: number[] = [];
+  let cum = 0;
+  for (const row of hist) {
+    const bet = row.lamports;
+    const gain = row.winner_pid === pid ? (row.payout ?? 0) - bet : -bet;
+    cum += gain;
+    series.push(cum);
+  }
+
+  return {
+    pid, name: user?.name ?? seen!.name, hue: user?.hue ?? seen!.hue, bot: pid.startsWith("bot_"), self,
+    wagered: played.wagered, won: wins.won, pnl: wins.won - played.wagered, rounds: played.rounds, wins: wins.wins,
+    balance: self ? user!.balance : null,
+    tipBalance: self ? Number(user!.tip_balance ?? 0) : null,
+    playthrough: self ? Number(user!.playthrough ?? 0) : null,
+    pfp: user?.pfp ?? pfpFor(pid),
+    series,
+  };
+}
+
+const winInfo = (r: RoundRow): WinInfo => ({
+  pid: r.winner_pid ?? "", name: r.winner_name ?? "", hue: r.winner_hue ?? 0, payout: r.payout ?? 0, fee: r.fee ?? 0,
+  pot: r.total ?? 0, chance: r.total ? (r.winner_lamports ?? 0) / r.total : 0, round: r.id, at: r.settled_at ?? 0,
+  pfp: pfpFor(r.winner_pid),
+});
+
+export function proofFor(r: RoundRow): Proof | null {
+  if (r.status !== "settled" || !r.blockhash || !r.digest || r.ticket == null || r.total == null || !r.winner_pid) return null;
+  return {
+    roundId: r.id, seed: r.seed, seedHash: r.seed_hash, blockhash: r.blockhash, drawSlot: r.draw_slot ?? 0,
+    bets: roundBets(r.id).map((b) => ({ pid: b.pid, lamports: b.lamports })),
+    winnerPid: r.winner_pid, ticket: r.ticket, digest: r.digest, total: r.total,
+  };
+}
+
+export function recentProofs(limit = 20) {
+  return all<RoundRow>("SELECT * FROM rounds WHERE status='settled' ORDER BY id DESC LIMIT ?", Math.min(limit, 50))
+    .map(proofFor).filter((p): p is Proof => p !== null);
+}
+
+/* ---------- live chat ---------- */
+
+const CHAT_LIMIT = 80;
+const CHAT_MAX_LEN = 180;
+const CHAT_COOLDOWN_MS = 1200;
+
+type ChatRow = {
+  id: number; pid: string; name: string; hue: number; text: string; at: number;
+  reply_to: number | null; reply_name: string | null; reply_text: string | null;
+};
+
+export function recentChat(limit = CHAT_LIMIT): ChatLine[] {
+  const rows = all<ChatRow>(
+    "SELECT id, pid, name, hue, text, at, reply_to, reply_name, reply_text FROM chat ORDER BY id DESC LIMIT ?",
+    Math.min(limit, 120),
+  );
+  return rows.reverse().map((r) => ({
+    id: r.id, pid: r.pid, name: r.name, hue: r.hue, text: r.text, at: r.at,
+    replyTo: r.reply_to, replyName: r.reply_name, replyText: r.reply_text,
+    pfp: pfpFor(r.pid),
+  }));
+}
+
+/** Post a chat message. Optional replyTo is a prior chat row id. */
+export function postChat(did: string, raw: string, replyTo?: number | null): ChatLine {
+  const text = raw.replace(/\s+/g, " ").trim().slice(0, CHAT_MAX_LEN);
+  if (!text) throw new ApiError("Message is empty.", 400);
+  if (text.length > CHAT_MAX_LEN) throw new ApiError("Message is too long.", 400);
+
+  const user = ensureUser(did);
+  const last = one<{ at: number }>("SELECT at FROM chat WHERE pid = ? ORDER BY id DESC LIMIT 1", user.pid);
+  if (last && now() - last.at < CHAT_COOLDOWN_MS) {
+    throw new ApiError("Slow down a little.", 429);
+  }
+
+  let reply_to: number | null = null;
+  let reply_name: string | null = null;
+  let reply_text: string | null = null;
+  if (replyTo != null && Number.isFinite(replyTo) && replyTo > 0) {
+    const parent = one<ChatRow>("SELECT id, name, text FROM chat WHERE id = ?", Math.floor(replyTo));
+    if (parent) {
+      reply_to = parent.id;
+      reply_name = parent.name;
+      reply_text = parent.text.slice(0, 120);
+    }
+  }
+
+  const at = now();
+  const result = run(
+    "INSERT INTO chat(pid, name, hue, text, at, reply_to, reply_name, reply_text) VALUES(?,?,?,?,?,?,?,?)",
+    user.pid, user.name, user.hue, text, at, reply_to, reply_name, reply_text,
+  );
+  const id = Number(result.lastInsertRowid);
+
+  run("DELETE FROM chat WHERE id < (SELECT id FROM chat ORDER BY id DESC LIMIT 1 OFFSET ?)", 300);
+
+  return {
+    id, pid: user.pid, name: user.name, hue: user.hue, text, at,
+    replyTo: reply_to, replyName: reply_name, replyText: reply_text,
+    pfp: user.pfp,
+  };
+}
+
+export async function snapshot(did: string | null): Promise<ServerState> {
+  await tick();
+  const r = currentRound()!;
+  const bets: PublicBet[] = roundBets(r.id).map((b) => ({ pid: b.pid, name: b.name, hue: b.hue, lamports: b.lamports, at: b.at, pfp: pfpFor(b.pid) }));
+  const settled = r.status === "settled";
+  const lastRow = one<RoundRow>("SELECT * FROM rounds WHERE status='settled' ORDER BY id DESC LIMIT 1");
+  const luckyRow = one<RoundRow>(
+    "SELECT * FROM rounds WHERE status='settled' AND settled_at > ? ORDER BY (winner_lamports * 1.0 / total) ASC, id DESC LIMIT 1",
+    now() - 24 * 3_600_000,
+  );
+  const me = did ? ensureUser(did) : null;
+  return {
+    now: now(),
+    config: {
+      network: NETWORK, minBet: MIN_BET, maxBet: MAX_BET, maxWithdraw: MAX_WITHDRAW, feeBps: FEE_BPS, roundMs: ROUND_MS,
+      showMs: SHOW_MS, house: chain.houseAddress(), demoBots: DEMO_BOTS, devCredit: DEV_CREDIT,
+    },
+    round: {
+      id: r.id, status: r.status, seedHash: r.seed_hash, endsAt: r.ends_at, targetSlot: r.target_slot, settledAt: r.settled_at,
+      total: bets.reduce((s, b) => s + b.lamports, 0), bets,
+    },
+    result: settled
+      ? {
+          winnerPid: r.winner_pid!,
+          winnerName: r.winner_name!,
+          winnerHue: r.winner_hue!,
+          total: r.total!,           // full pot
+          fee: r.fee!,               // 10% house
+          payout: r.payout!,         // 90% to winner
+          winnerLamports: r.winner_lamports!,
+          payoutStatus: (r.payout_status as "ledger" | "sent" | "failed" | "pending" | "submitted" | null) ?? "pending",
+          payoutSig: r.payout_sig ?? null,
+        }
+      : null,
+    proof: lastRow ? proofFor(lastRow) : null,
+    lastWin: lastRow ? winInfo(lastRow) : null,
+    luckiest: luckyRow ? winInfo(luckyRow) : null,
+    me: me ? {
+      pid: me.pid, name: me.name, hue: me.hue, balance: me.balance,
+      tipBalance: Number(me.tip_balance ?? 0), playthrough: Number(me.playthrough ?? 0),
+      depositCode: me.deposit_code, wallet: me.wallet ?? null, needsUsername: !me.username_set, pfp: me.pfp ?? null,
+      notices: noticesFor(me.did),
+    } : null,
+    chat: recentChat(),
+  };
+}

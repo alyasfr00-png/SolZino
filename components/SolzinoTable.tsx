@@ -1,0 +1,101 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { ChatPanel } from "@/components/ChatPanel";
+import { LogoMark } from "@/components/LogoMark";
+import { FairPanel } from "@/components/FairPanel";
+import { JackpotStage } from "@/components/JackpotStage";
+import { NoPrivy } from "@/components/NoPrivy";
+import { ProfileProvider } from "@/components/ProfileContext";
+import { PrivyAccount } from "@/components/PrivyAccount";
+import { Sprite } from "@/components/Sprite";
+import { WinnerRail } from "@/components/WinnerRail";
+import { useServerTable } from "@/hooks/useServerTable";
+import { setSoundEnabled, tick, unlockAudio } from "@/lib/sound";
+
+const HAS_PRIVY = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
+
+export function SolzinoTable() {
+  const table = useServerTable();
+  const [sound, setSound] = useState(true);
+  const { seatOpen, setSeatOpen } = table;
+
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  // Betting or chatting while signed out asks the account button to start sign-in.
+  useEffect(() => {
+    if (!seatOpen) return;
+    setSeatOpen(false);
+    window.dispatchEvent(new Event("solzino:login"));
+  }, [seatOpen, setSeatOpen]);
+
+  const soundButton = (
+    <button
+      type="button"
+      className={`ib sb${sound ? "" : " off"}`}
+      aria-pressed={sound}
+      aria-label="Toggle sound"
+      onClick={() => {
+        const next = !sound;
+        setSound(next);
+        setSoundEnabled(next);
+        if (next) tick(false);
+      }}
+    >
+      <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
+        <path fill="#cfc6ee" d="M3 9v6h4l5 4V5L7 9z" />
+        <path className="wave" fill="none" stroke="#cfc6ee" strokeWidth="2" strokeLinecap="round" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />
+        <path className="slash" stroke="#ff6b6b" strokeWidth="2.5" strokeLinecap="round" d="M4 4l16 16" />
+      </svg>
+    </button>
+  );
+
+  return (
+    <ProfileProvider wagerOf={(pid) => table.seats.find((s) => s.id === pid)?.wager ?? null}>
+    <div className="app">
+      <Sprite />
+      <aside className="side">
+        <div className="brand">
+          <span className="logo" aria-hidden>
+            <LogoMark />
+          </span>
+          <span className="wordmark"><span>SOL</span><span className="zino">ZINO</span></span>
+        </div>
+        <ChatPanel messages={table.messages} seated={table.seated} onSend={table.sendChat} error={table.chatError} />
+      </aside>
+      <div className="main">
+        <header className="top">
+          {HAS_PRIVY ? <PrivyAccount>{soundButton}</PrivyAccount> : <NoPrivy>{soundButton}</NoPrivy>}
+        </header>
+        <div className="content">
+          <JackpotStage
+            round={table.round}
+            phase={table.phase}
+            remainMs={table.remainMs}
+            running={table.running}
+            pot={table.pot}
+            yourWager={table.yourWager}
+            yourChance={table.yourChance}
+            seats={table.seats}
+            spotlight={table.spotlight}
+            spin={table.spin}
+            result={table.result}
+            banner={table.banner}
+            onPlace={table.placeBet}
+          />
+          <WinnerRail lastWin={table.lastWin} luckiest={table.luckiest} />
+          {table.fair && <FairPanel {...table.fair} />}
+        </div>
+      </div>
+    </div>
+    </ProfileProvider>
+  );
+}

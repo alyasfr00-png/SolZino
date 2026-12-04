@@ -9,6 +9,7 @@ import { NoPrivy } from "@/components/NoPrivy";
 import { ProfileProvider } from "@/components/ProfileContext";
 import { PrivyAccount } from "@/components/PrivyAccount";
 import { Sprite } from "@/components/Sprite";
+import { SiteFooter } from "@/components/SiteFooter";
 import { WinnerRail } from "@/components/WinnerRail";
 import { useServerTable } from "@/hooks/useServerTable";
 import { setSoundEnabled, tick, unlockAudio } from "@/lib/sound";
@@ -94,6 +95,7 @@ export function SolzinoTable() {
           <WinnerRail lastWin={table.lastWin} luckiest={table.luckiest} />
           {table.fair && <FairPanel {...table.fair} />}
         </div>
+        <SiteFooter />
       </div>
     </div>
     </ProfileProvider>

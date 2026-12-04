@@ -36,9 +36,9 @@ function Card({
 
 export function WinnerRail({ lastWin, luckiest }: { lastWin: Win | null; luckiest: Win | null }) {
   return (
-    <>
+    <div className="wr-col">
       <Card badge="LAST WINNER" badgeCls="last" win={lastWin} />
       <Card badge="LUCK OF THE DAY" badgeCls="lucky" win={luckiest} />
-    </>
+    </div>
   );
 }

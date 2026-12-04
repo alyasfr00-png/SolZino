@@ -16,7 +16,7 @@ function Card({
         <>
           <div className="wr-round">ROUND <span>#{padRound(win.round)}</span></div>
           <div className="wr-body">
-            <Mark name={win.name} hue={win.hue} size={56} pid={win.pid} src={win.pfp} />
+            <Mark name={win.name} hue={win.hue} size={76} pid={win.pid} src={win.pfp} />
             <div className="wr-name">
               <strong>{win.you ? `${win.name} (you)` : win.name}</strong>
               <span className={`wr-badge ${badgeCls}`}>{badge}</span>

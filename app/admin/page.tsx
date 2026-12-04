@@ -53,7 +53,7 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
-    const saved = localStorage.getItem("solzino-admin");
+    const saved = sessionStorage.getItem("solzino-admin");
     if (saved) {
       setKey(saved);
       void load(saved);
@@ -63,7 +63,7 @@ export default function AdminPage() {
   if (!stats) {
     return (
       <div style={{ minHeight: "100vh", background: "#0a0518", color: "#f4f1ff", display: "grid", placeItems: "center" }}>
-        <form onSubmit={(e) => { e.preventDefault(); localStorage.setItem("solzino-admin", key); void load(); }} style={{ display: "flex", flexDirection: "column", gap: 12, width: 280 }}>
+        <form onSubmit={(e) => { e.preventDefault(); sessionStorage.setItem("solzino-admin", key); void load(); }} style={{ display: "flex", flexDirection: "column", gap: 12, width: 280 }}>
           <h2>Admin</h2>
           <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Admin key" style={{ padding: 12, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
           <button type="submit" style={{ padding: 12, borderRadius: 8, background: "#7c5cff", color: "#fff", border: 0, fontWeight: 700 }}>Enter</button>

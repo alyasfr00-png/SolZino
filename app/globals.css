@@ -522,3 +522,19 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .site-soc{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;color:#8d86ad;background:rgba(30,22,60,.7);border:1px solid rgba(160,130,255,.14);transition:color .15s,background .15s,transform .15s}
 .site-soc:hover{color:#f4f1ff;background:rgba(124,92,255,.3);transform:translateY(-1px)}
 .site-foot p{margin:18px 0 0;max-width:760px;font-size:13.5px;line-height:1.7;color:#7d7698;font-weight:500}
+
+/* Intro splash */
+.splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(520px 360px at 50% 46%,rgba(124,92,255,.35),transparent 70%),var(--bg);
+  animation:splashOut .4s ease 1s forwards}
+.splash-in{display:flex;flex-direction:column;align-items:center;gap:14px}
+.splash-logo{width:96px;height:96px;animation:splashLogo .55s cubic-bezier(.2,.9,.3,1.25) both}
+.splash-logo .logo-svg{width:96px;height:96px}
+.splash-word{font-size:40px;animation:splashWord .5s cubic-bezier(.2,.8,.3,1) .15s both}
+.splash-bar{display:block;width:120px;height:3px;border-radius:3px;background:rgba(160,130,255,.18);position:relative;overflow:hidden;animation:splashWord .4s ease .3s both}
+.splash-bar::after{content:"";position:absolute;inset:0;border-radius:3px;background:linear-gradient(90deg,#7c5cff,#c4b0ff);transform-origin:left;animation:splashFill .8s cubic-bezier(.4,0,.2,1) .25s both}
+@keyframes splashLogo{from{opacity:0;transform:scale(.4) rotate(-14deg)}to{opacity:1;transform:none}}
+@keyframes splashWord{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes splashFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes splashOut{to{opacity:0;visibility:hidden;transform:scale(1.03)}}
+@media(prefers-reduced-motion:reduce){.splash{animation:splashOut .2s ease .4s forwards}.splash-logo,.splash-word,.splash-bar,.splash-bar::after{animation:none}}

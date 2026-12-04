@@ -14,6 +14,7 @@ import { WalletModal } from "@/components/WalletModal";
 import { api, setTokenGetter } from "@/lib/api-client";
 import { setPayBet } from "@/lib/pay-bet";
 import { setPayTip } from "@/lib/pay-tip";
+import { TransactionList } from "@/components/TransactionList";
 import { TipInbox } from "@/components/TipInbox";
 import { savePfp, shrinkPfp } from "@/lib/pfp";
 import { isHoldingBalance, subscribeBalanceHold, useHeldSol } from "@/lib/balanceHold";
@@ -462,6 +463,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
                 setNameErr(e instanceof Error ? e.message : "Could not save.");
               }
             }}>Save username</button>
+            <TransactionList />
           </article>
         </div>
       )}

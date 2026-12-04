@@ -10,7 +10,7 @@ import {
 } from "@/lib/game";
 import { holdBalance, releaseBalance } from "@/lib/balanceHold";
 import { useSession } from "@/lib/session";
-import { beginSpin, CARD, setActiveCard, STEP } from "@/lib/reelAnim";
+import { beginSpin, cancelSpin, CARD, clearSpinPose, offsetFor, pitchOf, setActiveCard, STEP } from "@/lib/reelAnim";
 import { buzzer, chime, countdown, lose, placeSoft, reelLand, reelPass, settle, unlockAudio } from "@/lib/sound";
 import type { ServerState, Spin } from "@/lib/types";
 
@@ -227,6 +227,30 @@ export function JackpotStage({
       },
     });
   }, [phase, spinRound, stage]);
+
+  // A background tab pauses animation frames, so the spin can be skipped while the round still
+  // settles by the clock. When the reveal arrives without the spin having landed, snap the reel to
+  // the winner and move on so the result card still shows.
+  const liveRound = useRef<number | null>(null);
+  useEffect(() => {
+    if (phase !== "reveal") {
+      liveRound.current = round;
+      return;
+    }
+    if (stage === "shown" || liveRound.current !== round) return;
+    const track = trackRef.current;
+    window.clearTimeout(landTimer.current);
+    cancelSpin(track);
+    if (track) {
+      const target = targetRef.current >= 0 ? targetRef.current : WIN_INDEX;
+      track.style.animation = "none";
+      track.style.transition = "none";
+      track.style.transform = `translate3d(${offsetFor(target, pitchOf(track))}px,0,0)`;
+      clearSpinPose(track);
+      setActiveCard(track, target);
+    }
+    setStage("shown");
+  }, [phase, stage, round]);
 
   useEffect(() => {
     setStage(null);

@@ -70,6 +70,7 @@ export function db(): DB {
   try { d.exec("ALTER TABLE rounds ADD COLUMN payout_sig TEXT"); } catch { /* already exists */ }
   try { d.exec("ALTER TABLE rounds ADD COLUMN payout_status TEXT"); } catch { /* already exists */ }
   try { d.exec("ALTER TABLE bets ADD COLUMN payer TEXT"); } catch { /* already exists */ }
+  try { d.exec("ALTER TABLE bets ADD COLUMN sig TEXT"); } catch { /* already exists */ }
   try { d.exec("ALTER TABLE users ADD COLUMN tip_balance INTEGER NOT NULL DEFAULT 0"); } catch { /* already exists */ }
   try { d.exec("ALTER TABLE users ADD COLUMN playthrough INTEGER NOT NULL DEFAULT 0"); } catch { /* already exists */ }
   d.exec(`CREATE TABLE IF NOT EXISTS notices(

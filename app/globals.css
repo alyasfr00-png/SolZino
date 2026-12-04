@@ -510,7 +510,8 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .pf-tip-note,.tip-note{margin-top:10px;font-size:12px;color:#c9b8ff}
 .pf-tip-ok{margin-top:8px;font-size:12px;color:#3fe0a0}
 
-.wr-col{display:flex;flex-direction:column;gap:18px;align-self:start}
+.wr-col{display:flex;flex-direction:column;gap:18px;align-self:stretch;min-height:0}
+.wr-col .wr-card{flex:1 1 0;min-height:0;justify-content:center}
 
 .site-foot{margin-top:36px;padding:28px 4px 8px;border-top:1px solid var(--line)}
 .site-foot-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}

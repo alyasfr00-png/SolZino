@@ -10,7 +10,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Solzino",
+  title: "Solzino | On-Chain Solana Jackpot Casino",
   description: "One pot, one winner. Your chance is your share.",
 };
 

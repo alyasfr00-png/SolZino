@@ -101,6 +101,12 @@ export function clearSpinPose(track: HTMLElement) {
   }
 }
 
+/** Stop the running spin (if any) without firing its callback, e.g. when the tab slept through it. */
+export function cancelSpin(track?: HTMLElement | null) {
+  spinRun = null;
+  if (track) track.dataset.spinning = "";
+}
+
 type SpinRun = { round: number; target: number; done: () => void };
 
 let spinRun: SpinRun | null = null;

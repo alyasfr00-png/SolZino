@@ -567,8 +567,8 @@ export async function placeBet(did: string, lamports: number, sig?: string | nul
     }
 
     run(
-      "INSERT INTO bets(round_id, pid, name, hue, did, lamports, at, payer) VALUES(?,?,?,?,?,?,?,?)",
-      r.id, user.pid, user.name, user.hue, did, lamports, now(), payer,
+      "INSERT INTO bets(round_id, pid, name, hue, did, lamports, at, payer, sig) VALUES(?,?,?,?,?,?,?,?,?)",
+      r.id, user.pid, user.name, user.hue, did, lamports, now(), payer, hasSig ? sig : null,
     );
     if (DEMO_BOTS && r.status === "open" && !one("SELECT 1 FROM bets WHERE round_id=? AND did IS NULL", r.id)) addBots(r.id);
   });
@@ -874,4 +874,62 @@ export async function snapshot(did: string | null): Promise<ServerState> {
     } : null,
     chat: recentChat(),
   };
+}
+
+export type TxItem = {
+  id: string;
+  kind: "bet" | "win" | "refund" | "deposit" | "cashout" | "tip_in" | "credit";
+  label: string;
+  lamports: number; // signed: negative = money out of the player
+  at: number;
+  status: "done" | "pending" | "failed";
+  sig: string | null;
+  round: number | null;
+};
+
+/** The player's own money movements, newest first, built from the records that moved the money. */
+export function listTransactions(did: string, limit = 100): TxItem[] {
+  ensureUser(did);
+  const items: TxItem[] = [];
+  const cap = Math.min(300, Math.max(1, limit));
+
+  for (const b of all<{ id: number; round_id: number; lamports: number; at: number; sig: string | null }>(
+    "SELECT id, round_id, lamports, at, sig FROM bets WHERE did = ? ORDER BY id DESC LIMIT ?", did, cap,
+  )) {
+    items.push({ id: `b${b.id}`, kind: "bet", label: `Joined round ${b.round_id}`, lamports: -b.lamports, at: b.at, status: "done", sig: b.sig ?? null, round: b.round_id });
+  }
+
+  for (const l of all<{ id: number; kind: string; lamports: number; ref: string; at: number }>(
+    `SELECT id, kind, lamports, ref, at FROM ledger
+     WHERE did = ? AND kind IN ('payout_sent','payout_credit','refund','deposit','tip_in','withdraw_refund','dev_credit')
+     ORDER BY id DESC LIMIT ?`, did, cap,
+  )) {
+    const round = /^r(\d+)/.exec(l.ref);
+    const roundId = round ? Number(round[1]) : null;
+    if (l.kind === "payout_sent" || l.kind === "payout_credit") {
+      const sig = roundId != null ? one<{ payout_sig: string | null }>("SELECT payout_sig FROM rounds WHERE id = ?", roundId)?.payout_sig ?? null : null;
+      items.push({ id: `l${l.id}`, kind: "win", label: `Won round ${roundId ?? ""}`.trim(), lamports: l.lamports, at: l.at, status: "done", sig, round: roundId });
+    } else if (l.kind === "refund") {
+      items.push({ id: `l${l.id}`, kind: "refund", label: `Refund, round ${roundId ?? ""}`.trim(), lamports: l.lamports, at: l.at, status: "done", sig: null, round: roundId });
+    } else if (l.kind === "deposit") {
+      items.push({ id: `l${l.id}`, kind: "deposit", label: "Deposit", lamports: l.lamports, at: l.at, status: "done", sig: l.ref, round: null });
+    } else if (l.kind === "tip_in") {
+      items.push({ id: `l${l.id}`, kind: "tip_in", label: "Tip received", lamports: l.lamports, at: l.at, status: "done", sig: l.ref.length > 32 ? l.ref : null, round: null });
+    } else if (l.kind === "withdraw_refund") {
+      items.push({ id: `l${l.id}`, kind: "refund", label: "Cash-out failed, refunded", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null });
+    } else {
+      items.push({ id: `l${l.id}`, kind: "credit", label: "Test credit", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null });
+    }
+  }
+
+  for (const w of all<{ id: number; lamports: number; status: string; sig: string | null; at: number }>(
+    "SELECT id, lamports, status, sig, at FROM withdrawals WHERE did = ? ORDER BY id DESC LIMIT ?", did, cap,
+  )) {
+    items.push({
+      id: `w${w.id}`, kind: "cashout", label: "Cash-out", lamports: -w.lamports, at: w.at,
+      status: w.status === "sent" ? "done" : w.status === "failed" ? "failed" : "pending", sig: w.sig, round: null,
+    });
+  }
+
+  return items.sort((a, b) => b.at - a.at).slice(0, cap);
 }

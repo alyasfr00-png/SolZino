@@ -64,6 +64,7 @@ export function db(): DB {
   // Preferred payout wallet on users.
   try { d.exec("ALTER TABLE users ADD COLUMN wallet TEXT"); } catch { /* already exists */ }
   try { d.exec("ALTER TABLE users ADD COLUMN username_set INTEGER DEFAULT 0"); } catch { /* already exists */ }
+  try { d.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_name_ci ON users(lower(name)) WHERE username_set = 1"); } catch { /* existing duplicates */ }
   try { d.exec("ALTER TABLE users ADD COLUMN pfp TEXT"); } catch { /* already exists */ }
   // On-chain payout tracking for settled rounds (90% of pot).
   try { d.exec("ALTER TABLE rounds ADD COLUMN payout_sig TEXT"); } catch { /* already exists */ }

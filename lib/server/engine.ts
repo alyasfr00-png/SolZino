@@ -340,7 +340,7 @@ export function setUsername(did: string, raw: string) {
   if (!/^[a-zA-Z0-9_ ]+$/.test(name)) throw new ApiError("Username can only use letters, numbers, spaces, and underscores.");
   const user = ensureUser(did);
   const taken = one<{ did: string }>("SELECT did FROM users WHERE lower(name) = lower(?) AND did != ?", name, did);
-  if (taken) throw new ApiError("That username is taken.");
+  if (taken) throw new ApiError("Username is already taken.");
   run("UPDATE users SET name = ?, username_set = 1 WHERE did = ?", name, did);
   return name;
 }

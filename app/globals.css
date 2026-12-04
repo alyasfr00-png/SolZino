@@ -511,12 +511,9 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .pf-tip-ok{margin-top:8px;font-size:12px;color:#3fe0a0}
 
 .wr-col{display:flex;flex-direction:column;gap:18px;align-self:stretch;min-height:0}
-.wr-col .wr-card{flex:1 1 0;min-height:0;justify-content:space-between;padding:20px 22px;gap:10px}
-.wr-col .wr-body{flex:1;gap:16px}
-.wr-col .wr-name strong{font-size:20px}
-.wr-col .wr-badge{font-size:11px;padding:4px 12px}
-.wr-col .wr-stats{gap:10px;margin-top:0;padding-top:14px;border-top:1px solid rgba(160,130,255,.16)}
-.wr-col .wr-stats div{font-size:15px}
+.wr-col .wr-card{flex:1 1 0;min-height:0;justify-content:space-evenly;padding:16px 18px;gap:8px}
+.wr-col .wr-body{gap:12px}
+.wr-col .wr-stats{gap:8px;margin-top:0}
 
 .site-foot{margin-top:36px;padding:28px 4px 8px;border-top:1px solid var(--line)}
 .site-foot-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}

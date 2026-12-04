@@ -66,29 +66,25 @@ export function readX(track: HTMLElement) {
 }
 
 /**
- * Distance travelled after `elapsed` ms.
- * Speed eases up from the waiting reel, holds one cruise speed, then eases down to a stop.
- * The cruise and the slowdown meet at the same speed, so it never pauses or kicks.
+ * Distance travelled after `elapsed` ms, built to tease.
+ * 1. A fast burst right at the start.
+ * 2. A long ease-out that crawls past the cards just before the winner, to a stop slightly past it.
+ * 3. A loose slip back that settles on the winner, so it looks like it nearly landed on the next one.
  */
-export function travelAt(elapsed: number, ms: number, distance: number, v0: number) {
+export function travelAt(elapsed: number, ms: number, distance: number, _v0 = 0, pitch = STEP) {
   if (elapsed <= 0) return 0;
   if (elapsed >= ms) return distance;
-  // Reach cruise a little sooner, then a slightly longer ease onto the winner.
-  const ramp = Math.min(120, ms * 0.03);
-  const decel = Math.min(5_200, Math.max(0, ms - ramp - 2_000));
-  const hold = Math.max(0, ms - ramp - decel);
-  const ease = 1.35;
-  const decelShare = 1 / (ease + 1);
-  const denom = ramp / 2 + hold + decel * decelShare;
-  const vC = Math.max(v0, (distance - (v0 * ramp) / 2) / denom);
-  const rampDist = ((v0 + vC) / 2) * ramp;
-  if (elapsed <= ramp) {
-    const s = elapsed / ramp;
-    return v0 * elapsed + ((vC - v0) * ramp * (s - Math.sin(Math.PI * s) / Math.PI)) / 2;
+  const back = Math.min(1_700, ms * 0.25);
+  const mainMs = ms - back;
+  const over = Math.min(pitch * 0.46, distance * 0.2);
+  const reach = distance + over;
+  if (elapsed <= mainMs) {
+    const t = elapsed / mainMs;
+    return reach * (1 - Math.pow(1 - t, 4));
   }
-  if (elapsed <= ramp + hold) return rampDist + vC * (elapsed - ramp);
-  const s = (elapsed - ramp - hold) / decel;
-  return rampDist + vC * hold + (vC * decel * (1 - Math.pow(1 - s, ease + 1))) / (ease + 1);
+  const u = (elapsed - mainMs) / back;
+  const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+  return reach - over * eased;
 }
 
 /** Drop the per-card tilt so the row sits straight again under the pointer. */
@@ -183,7 +179,7 @@ export function beginSpin(opts: {
   const frame = (now: number) => {
     if (spinRun !== run || !opts.track.isConnected) return;
     const elapsed = now - start;
-    const moved = travelAt(elapsed, opts.ms, distance, opts.v0);
+    const moved = travelAt(elapsed, opts.ms, distance, opts.v0, pitch);
     const x = from - moved;
     const v = (lastX - x) / Math.max(1, now - lastT);
     lastX = x;

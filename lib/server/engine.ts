@@ -716,24 +716,19 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     "SELECT COALESCE(SUM(payout), 0) AS won, COUNT(*) AS wins FROM rounds WHERE status = 'settled' AND winner_pid = ?", pid)!;
   const self = !!user && !!viewerDid && user.did === viewerDid;
 
-  // Build cumulative PnL series from settled rounds this player joined.
-  const hist = all<{ lamports: number; winner_pid: string | null; payout: number | null }>(
-    `SELECT SUM(b.lamports) AS lamports, r.winner_pid, r.payout
+  // Per-round net result (lamports) with settle time, oldest -> newest. Sums to pnl.
+  const hist = all<{ lamports: number; winner_pid: string | null; payout: number | null; at: number | null }>(
+    `SELECT SUM(b.lamports) AS lamports, r.winner_pid, r.payout, r.settled_at AS at
      FROM bets b JOIN rounds r ON r.id = b.round_id
      WHERE b.pid = ? AND r.status = 'settled'
      GROUP BY r.id
-     ORDER BY r.settled_at ASC, r.id ASC
-     LIMIT 48`,
+     ORDER BY r.settled_at ASC, r.id ASC`,
     pid,
   );
-  const series: number[] = [];
-  let cum = 0;
-  for (const row of hist) {
-    const bet = row.lamports;
-    const gain = row.winner_pid === pid ? (row.payout ?? 0) - bet : -bet;
-    cum += gain;
-    series.push(cum);
-  }
+  const history = hist.map((row) => ({
+    at: row.at ?? 0,
+    d: row.winner_pid === pid ? (row.payout ?? 0) - row.lamports : -row.lamports,
+  }));
 
   return {
     pid, name: user?.name ?? seen!.name, hue: user?.hue ?? seen!.hue, bot: pid.startsWith("bot_"), self,
@@ -742,7 +737,7 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     tipBalance: self ? Number(user!.tip_balance ?? 0) : null,
     playthrough: self ? Number(user!.playthrough ?? 0) : null,
     pfp: user?.pfp ?? pfpFor(pid),
-    series,
+    history,
   };
 }
 

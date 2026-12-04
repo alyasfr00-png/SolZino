@@ -20,8 +20,8 @@ export type ProfileStats = {
   tipBalance: number | null;
   playthrough: number | null;
   pfp: string | null;
-  /** Cumulative PnL after each settled round (lamports), oldest → newest */
-  series: number[];
+  /** Net result of each settled round (lamports) with settle time (ms), oldest → newest */
+  history: { at: number; d: number }[];
 };
 
 export type RoundStatus = "open" | "countdown" | "locked" | "settled" | "void";

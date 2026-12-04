@@ -111,6 +111,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
   const [pfp, setPfp] = useState<string | null>(null);
   const [showName, setShowName] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showTx, setShowTx] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [nameErr, setNameErr] = useState<string | null>(null);
   const [nameOk, setNameOk] = useState<string | null>(null);
@@ -395,6 +396,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
                 const s = getSession();
                 if (s.pid) profile.open({ pid: s.pid, name: nameInput || "You", hue: 265 });
               }}>Profile</button>
+              <button type="button" onClick={() => { setMenu(false); setShowTx(true); }}>Transactions</button>
               <button type="button" onClick={() => { setMenu(false); setShowSettings(true); }}>Settings</button>
               <button type="button" onClick={() => { setMenu(false); setWalletSol(null); void logout(); }}>Sign out</button>
             </div>
@@ -418,6 +420,15 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
                 setNameErr(e instanceof Error ? e.message : "Could not save.");
               }
             }}>Save</button>
+          </article>
+        </div>
+      )}
+      {showTx && (
+        <div className="rc-back" onMouseDown={(e) => e.target === e.currentTarget && setShowTx(false)}>
+          <article className="name-modal panel" role="dialog" aria-modal="true">
+            <button type="button" className="pf-x" onClick={() => setShowTx(false)}>×</button>
+            <h3>Transactions</h3>
+            <TransactionList />
           </article>
         </div>
       )}
@@ -463,7 +474,6 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
                 setNameErr(e instanceof Error ? e.message : "Could not save.");
               }
             }}>Save username</button>
-            <TransactionList />
           </article>
         </div>
       )}

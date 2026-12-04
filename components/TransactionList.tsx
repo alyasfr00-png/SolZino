@@ -27,12 +27,11 @@ export function TransactionList() {
 
   return (
     <section className="tx-list">
-      <label className="small">Transactions</label>
       {err && <p className="err">{err}</p>}
       {!err && items == null && <p className="small">Loading...</p>}
       {items && items.length === 0 && <p className="small">No transactions yet.</p>}
       {items && items.length > 0 && (
-        <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, maxHeight: 240, overflowY: "auto" }}>
+        <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, maxHeight: 420, overflowY: "auto" }}>
           {items.map((t) => (
             <li key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid rgba(255,255,255,.08)", fontSize: 13 }}>
               <span>

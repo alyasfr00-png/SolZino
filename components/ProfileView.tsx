@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ProfitChart } from "@/components/ProfitChart";
 import { Mark } from "@/components/Mark";
 import { formatUsd } from "@/lib/game";
 import { getPayTip } from "@/lib/pay-tip";
@@ -140,6 +141,8 @@ export function ProfileView({
             </strong>
           </div>
         </div>
+
+        <ProfitChart history={stats.history ?? []} />
 
         {stats.self && ownTip > 0 && (
           <p className="pf-tip-note">

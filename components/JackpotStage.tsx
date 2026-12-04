@@ -99,6 +99,7 @@ export function JackpotStage({
   const loopIds = (src: (string | null)[]) => [...src, ...src];
   let ids: (string | null)[];
   let copies = 2;
+  let idle = false;
   if (phase === "drawing" && spin) {
     if (!spinIds.current || spinIds.current.round !== round) {
       spinIds.current = { round, ids: [...spin.seq, ...spin.seq, ...spin.seq] };
@@ -112,12 +113,14 @@ export function JackpotStage({
     ids = loopIds(buildSpin(seats, spotlight, round));
   } else if (ordered.length > 0) {
     const base = Array.from({ length: 20 }, (_, i) => ordered[i % ordered.length].id);
-    ids = [...base, ...base];
-    copies = 2;
+    ids = [...base, ...base, ...base];
+    copies = 3;
+    idle = true;
   } else {
     const base = Array.from({ length: 20 }, () => null);
-    ids = [...base, ...base];
-    copies = 2;
+    ids = [...base, ...base, ...base];
+    copies = 3;
+    idle = true;
   }
 
   const settledWinner = spotlight ? (byId.get(spotlight) ?? null) : null;
@@ -178,13 +181,16 @@ export function JackpotStage({
       }
       if (period > 1) px = (px + dt * 0.055) % period;
       idlePx.current = px;
-      node.style.transform = `translate3d(${-px}px,0,0)`;
+      // Idle strip has 3 copies: sit one period in so cards fill both sides and the wrap is seamless.
+      const off = node.dataset.idle === "1" && period > 1 ? period : 0;
+      const pxo = px + off;
+      node.style.transform = `translate3d(${-pxo}px,0,0)`;
       if (counted < 1) {
         raf = requestAnimationFrame(loop);
         return;
       }
       const step = period > 1 ? period / Math.max(1, Math.floor(counted / Math.max(2, Number(node.dataset.copies || 2)))) : STEP;
-      const idx = ((Math.round((px - CARD / 2) / step) % counted) + counted) % counted;
+      const idx = ((Math.round((pxo - CARD / 2) / step) % counted) + counted) % counted;
       if (idx !== activeRef.current) {
         activeRef.current = idx;
         setActiveCard(node, idx);
@@ -421,6 +427,7 @@ export function JackpotStage({
             ref={trackRef}
             className={`track${phase === "drawing" && stage == null ? " spinning" : ""}${stage != null || phase === "reveal" ? " landed" : ""}${phase === "betting" ? " idle-drift" : ""}`}
             data-copies={copies}
+            data-idle={idle ? "1" : "0"}
           >
             {ids.map((id, i) => {
               const seat = id ? byId.get(id) : undefined;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { newClientSeed, CardsIcon } from "@/components/BlackjackLobby";
 import { Mark } from "@/components/Mark";
 import { Deck, PlayingCard } from "@/components/PlayingCard";
@@ -8,6 +8,7 @@ import { api } from "@/lib/api-client";
 import { verifyBlackjack, type BlackjackProof, type Card, type Seat } from "@/lib/blackjackFair";
 import { getPayBet } from "@/lib/pay-bet";
 import { getSession } from "@/lib/session";
+import { blockHashed, bjBust, bjHit, bjLose, bjStand, bjWin, cardDeal, cardFlip, minePulse, settle } from "@/lib/sound";
 
 type SeatView = {
   pid: string; name: string; hue: number; pfp: string | null; state: "play" | "stand" | "bust" | null;
@@ -15,11 +16,16 @@ type SeatView = {
 };
 type MatchView = {
   id: number; status: "waiting" | "playing" | "settled" | "cancelled"; stake: number; seedHash: string; feeBps: number;
-  mySeat: Seat | null; A: SeatView | null; B: SeatView | null; cardsDealt: number;
+  startedAt: number | null; mySeat: Seat | null; A: SeatView | null; B: SeatView | null; cardsDealt: number;
   winner: "A" | "B" | "push" | null; reason: string | null; fee: number | null; payout: number | null;
   proof: (BlackjackProof & { reason: string | null }) | null; now: number;
 };
 const L = 1_000_000_000;
+const DEAL_STEP = 520; // ms between the four opening cards
+const DEAL_FLY = 1100; // ms a card spends travelling from the deck
+const MINE_MS = 2600;
+const HASHED_MS = 1700;
+const OPENING_MS = 3 * DEAL_STEP + DEAL_FLY + 500;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
 function Plate({ p, fallback, stake, status, me }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean }) {
@@ -57,21 +63,28 @@ function Hand({ seat, view, faceUp, from }: { seat: SeatView | null; view: Match
       {Array.from({ length: count }, (_, i) => {
         const isA = seat === view.A;
         // Opening deal goes A, B, A, B; later hits fly in at once.
-        const delay = i < 2 ? (isA ? i * 2 : i * 2 + 1) * 190 : 0;
+        const delay = i < 2 ? 250 + (isA ? i * 2 : i * 2 + 1) * DEAL_STEP : 0;
         return <RevealCard key={i} card={seat?.cards?.[i] ?? null} faceUp={faceUp} delay={delay} from={from} />;
       })}
     </div>
   );
 }
 
-/** Lands face-down, then turns over once it arrives. Polling must not restart this, so it keys off mount only. */
+/** Flies in from the deck face-down, then turns over once it has landed. Keyed on mount so polling never restarts it. */
 function RevealCard({ card, faceUp, delay, from }: { card: Card | null; faceUp: boolean; delay: number; from: "top" | "bottom" }) {
   const [landed, setLanded] = useState(false);
   useEffect(() => {
-    const id = window.setTimeout(() => setLanded(true), delay + 650);
-    return () => window.clearTimeout(id);
+    const dealt = window.setTimeout(cardDeal, delay);
+    const done = window.setTimeout(() => setLanded(true), delay + DEAL_FLY);
+    return () => { window.clearTimeout(dealt); window.clearTimeout(done); };
   }, [delay]);
-  return <PlayingCard card={card} faceUp={faceUp && landed} delay={delay} from={from} />;
+  const up = faceUp && landed;
+  const was = useRef(false);
+  useEffect(() => {
+    if (up && !was.current && card) cardFlip();
+    was.current = up;
+  }, [up, card]);
+  return <PlayingCard card={card} faceUp={up} delay={delay} from={from} />;
 }
 
 export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void }) {
@@ -81,11 +94,29 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   const [clock, setClock] = useState(0);
   const [check, setCheck] = useState<{ commitMatches: boolean; handsMatch: boolean } | null>(null);
   const [skew, setSkew] = useState(0);
+  const [intro, setIntro] = useState<null | "mining" | "hashed" | "done">(null);
+  const [revealAt, setRevealAt] = useState(0);
+  const prevStatus = useRef<string | null>(null);
+  const introStarted = useRef(false);
+  const timers = useRef<number[]>([]);
 
   const load = useCallback(async () => {
     try {
       const v = await api<MatchView>(`/api/blackjack/match?id=${id}`);
       setSkew(v.now - Date.now());
+      const fresh = v.startedAt != null && v.now - v.startedAt < 8000;
+      const justStarted = prevStatus.current === "waiting" && v.status !== "waiting";
+      prevStatus.current = v.status;
+      if (!introStarted.current && (v.status === "playing" || v.status === "settled") && (fresh || justStarted)) {
+        introStarted.current = true;
+        setIntro("mining");
+        setRevealAt(Date.now() + MINE_MS + HASHED_MS + OPENING_MS);
+        let beat = 0;
+        const pulse = window.setInterval(() => minePulse(beat++), 330);
+        const t1 = window.setTimeout(() => { window.clearInterval(pulse); setIntro("hashed"); blockHashed(); }, MINE_MS);
+        const t2 = window.setTimeout(() => setIntro("done"), MINE_MS + HASHED_MS);
+        timers.current.push(pulse, t1, t2);
+      }
       setM(v);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not load the match.");
@@ -97,6 +128,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
     const t = window.setInterval(load, 900);
     return () => window.clearInterval(t);
   }, [load]);
+  useEffect(() => () => timers.current.forEach((t) => { window.clearTimeout(t); window.clearInterval(t); }), []);
   useEffect(() => {
     const t = window.setInterval(() => setClock(Date.now()), 500);
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -115,6 +147,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
 
   async function move(mv: "hit" | "stand") {
     setBusy(true); setErr(null);
+    if (mv === "hit") bjHit(); else bjStand();
     try {
       setM(await api<MatchView>("/api/blackjack/match", { method: "POST", body: { id, move: mv } }));
     } catch (e) { setErr(e instanceof Error ? e.message : "Move failed."); } finally { setBusy(false); }
@@ -144,9 +177,11 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   const oppSeat: Seat = youSeat === "A" ? "B" : "A";
   const you = m ? (youSeat === "A" ? m.A : m.B) : null;
   const opp = m ? (oppSeat === "A" ? m.A : m.B) : null;
-  const over = m?.status === "settled";
+  const dealing = intro === "mining" || intro === "hashed";
+  const revealed = clock >= revealAt;
+  const over = m?.status === "settled" && revealed && !dealing;
   const playing = m?.status === "playing";
-  const myTurn = playing && you?.state === "play" && mine != null;
+  const myTurn = playing && !dealing && revealed && you?.state === "play" && mine != null;
   const secs = you?.deadline && clock ? Math.max(0, Math.ceil((you.deadline - (clock + skew)) / 1000)) : null;
 
   let pill = "Loading…";
@@ -160,6 +195,19 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   }
   const outcome = !m || !over ? null : m.winner === "push" ? "push" : m.winner === mine ? "win" : mine ? "lose" : "done";
   const winnerName = m?.winner === "A" ? m.A?.name : m?.winner === "B" ? m.B?.name : null;
+
+  // Sounds for outcomes, once per match.
+  const sounded = useRef<string | null>(null);
+  const bustHeard = useRef(false);
+  const youBust = you?.state === "bust";
+  useEffect(() => {
+    if (youBust && !bustHeard.current && !dealing) { bustHeard.current = true; bjBust(); }
+  }, [youBust, dealing]);
+  useEffect(() => {
+    if (!outcome || sounded.current === `${id}:${outcome}`) return;
+    sounded.current = `${id}:${outcome}`;
+    window.setTimeout(() => { if (outcome === "win") bjWin(); else if (outcome === "lose") bjLose(); else settle(); }, 700);
+  }, [outcome, id]);
 
   const stateText = (s: SeatView | null) => (s?.state === "bust" ? "Bust" : s?.state === "stand" ? "Standing" : undefined);
 
@@ -181,10 +229,10 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
           <div className="bj-table">
             <div className="bj-seat top">
               <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} me={false} />
-              {opp ? <Hand seat={opp} view={m} faceUp={over} from="top" /> : (
+              {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
-              <Total p={opp} show={!!over} />
+              {!dealing && <Total p={opp} show={!!over} />}
             </div>
             {over ? (
               <div className={`bj-result ${outcome}`}>
@@ -199,12 +247,22 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
             )}
             <div className="bj-seat bottom">
               <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} me />
-              {you ? <Hand seat={you} view={m} faceUp from="bottom" /> : (
+              {you && !dealing ? <Hand seat={you} view={m} faceUp from="bottom" /> : (
                 <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
-              <Total p={you} show />
+              {!dealing && <Total p={you} show />}
             </div>
-            <Deck left={52 - m.cardsDealt} />
+            <Deck left={dealing || m.status === "waiting" ? 52 : 52 - m.cardsDealt} />
+            {dealing && (
+              <div className={`bj-intro ${intro}`} role="status" aria-live="polite">
+                <div className="bj-block" aria-hidden><i /><i /><i /><i /></div>
+                {intro === "mining" ? (
+                  <><b>Mining block<span className="dots" /></b><small>Locking in the seeds for this deck</small><div className="bj-bar"><i /></div></>
+                ) : (
+                  <><b>Block hashed</b><small>Commit <code>{m.seedHash.slice(0, 20)}…</code></small></>
+                )}
+              </div>
+            )}
           </div>
         )}
 

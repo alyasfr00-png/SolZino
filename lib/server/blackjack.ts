@@ -354,7 +354,7 @@ export async function listMatches(did: string | null) {
     minBet: MIN_BET, maxBet: MAX_BET, feeBps: FEE_BPS,
     matches: rows.map((m) => ({
       id: m.id, stake: m.stake, players: m.b_did ? 2 : 1, status: m.status as "waiting" | "playing" | "settled",
-      mine: seatOf(m, did) != null, creator: m.a_name,
+      mine: seatOf(m, did) != null, seat: seatOf(m, did), creator: m.a_name, opponent: m.b_name,
     })),
   };
 }
@@ -397,7 +397,7 @@ export async function view(did: string | null, id: number) {
   return {
     id: m.id, status: m.status, stake: m.stake, seedHash: m.seed_hash, feeBps: FEE_BPS,
     mySeat: mine, A: mk("A"), B: mk("B"),
-    cardsDealt: m.status === "playing" || over ? 4 + parse<Seat[]>(m.hits, []).length : 0,
+    startedAt: m.started_at, cardsDealt: m.status === "playing" || over ? 4 + parse<Seat[]>(m.hits, []).length : 0,
     winner: m.winner, reason: m.reason, fee: m.fee, payout: m.payout, turnMs: TURN_MS,
     creatorSeedCommitted: true, // creator's seed is stored when the match is created
     proof, balance, now: now(),

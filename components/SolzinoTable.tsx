@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BlackjackToasts } from "@/components/BlackjackToasts";
 import { BlackjackLobby } from "@/components/BlackjackLobby";
 import { ChatPanel } from "@/components/ChatPanel";
 import { LogoMark } from "@/components/LogoMark";
@@ -20,6 +21,7 @@ const HAS_PRIVY = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
 export function SolzinoTable() {
   const table = useServerTable();
   const [sound, setSound] = useState(true);
+  const [bjOpen, setBjOpen] = useState<{ id: number | null; key: number }>({ id: null, key: 0 });
   const [tab, setTab] = useState<"jackpot" | "blackjack">("jackpot");
 
   useEffect(() => {
@@ -98,7 +100,7 @@ export function SolzinoTable() {
           {HAS_PRIVY ? <PrivyAccount>{soundButton}</PrivyAccount> : <NoPrivy>{soundButton}</NoPrivy>}
         </header>
         {tab === "blackjack" ? (
-          <div className="content bj-content"><BlackjackLobby /></div>
+          <div className="content bj-content"><BlackjackLobby key={bjOpen.key} initialOpen={bjOpen.id} /></div>
         ) : (
         <div className="content">
           <JackpotStage
@@ -121,6 +123,7 @@ export function SolzinoTable() {
         </div>
         )}
         <SiteFooter />
+        <BlackjackToasts onOpen={(id) => { setBjOpen((cur) => ({ id, key: cur.key + 1 })); go("blackjack"); }} />
       </div>
     </div>
     </ProfileProvider>

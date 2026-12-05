@@ -33,14 +33,14 @@ export function CardsIcon({ size = 56 }: { size?: number }) {
 
 const fmt = (n: number) => (n >= 1 ? n.toFixed(2) : n.toFixed(n < 0.01 ? 3 : 2));
 
-export function BlackjackLobby() {
+export function BlackjackLobby({ initialOpen = null }: { initialOpen?: number | null }) {
   const session = useSession();
   const usd = useSolUsd();
   const [lobby, setLobby] = useState<Lobby | null>(null);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<number | null>(initialOpen);
   const [joining, setJoining] = useState<number | null>(null);
   const [sort, setSort] = useState<"high" | "low" | "new">("high");
   const [filter, setFilter] = useState<"all" | "s" | "m" | "l">("all");

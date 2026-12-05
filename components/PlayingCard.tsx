@@ -4,12 +4,19 @@ import type { Card } from "@/lib/blackjackFair";
 
 const GLYPH = { S: "♠", H: "♥", D: "♦", C: "♣" } as const;
 
-/** The Solzino S mark, drawn as a path so it renders the same everywhere. */
-export function SolzinoS({ className, stroke }: { className?: string; stroke: string }) {
+/**
+ * The Solzino S mark, drawn as a path centred on the middle of its box so it fits evenly.
+ * `ribbon` gives the sharp slanted ends used on card faces; the default is the rounded mark used on card backs.
+ */
+export function SolzinoS({ className, stroke, ribbon }: { className?: string; stroke: string; ribbon?: boolean }) {
   return (
     <svg className={className} viewBox="0 0 100 100" aria-hidden>
-      <g transform="translate(6 0) skewX(-12)">
-        <path d="M76 24H38Q22 24 22 38Q22 48 38 50L62 54Q78 56 78 68Q78 78 62 78H20" fill="none" stroke={stroke} strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
+      <g transform={`translate(50 50) skewX(${ribbon ? -20 : -14}) translate(-50 -50)`}>
+        <path
+          d="M80 24H42Q20 24 20 38Q20 49 42 51L58 53Q80 55 80 67Q80 78 58 78H20"
+          fill="none" stroke={stroke} strokeWidth={ribbon ? 17 : 16}
+          strokeLinecap={ribbon ? "butt" : "round"} strokeLinejoin="round"
+        />
       </g>
     </svg>
   );
@@ -38,7 +45,7 @@ function Face({ card }: { card: Card }) {
   const g = GLYPH[card.s];
   return (
     <div className={`pc-face${red ? " red" : ""}`}>
-      <SolzinoS className="pc-logo" stroke="#6a47e8" />
+      <SolzinoS className="pc-logo" stroke="#7b5ce0" ribbon />
       <span className="pc-corner tl"><b>{card.r}</b><i>{g}</i></span>
       <span className="pc-corner br"><b>{card.r}</b><i>{g}</i></span>
     </div>

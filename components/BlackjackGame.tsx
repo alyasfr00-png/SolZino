@@ -38,8 +38,26 @@ const OPENING_MS = 3 * DEAL_STEP + DEAL_FLY + 500;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
 function Plate({ p, fallback, stake, status, me, tag, ring }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean; tag?: string; ring?: number | null }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setSize({ w: el.offsetWidth, h: el.offsetHeight });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const on = ring != null && size.w > 0;
   return (
-    <div className={`bj-plate${me ? " me" : ""}${ring != null ? " turn" : ""}${ring != null && ring < 0.25 ? " low" : ""}`} style={ring != null ? ({ "--p": `${Math.round(ring * 360)}deg` } as CSSProperties) : undefined}>
+    <div ref={box} className={`bj-plate${me ? " me" : ""}`}>
+      {on && (
+        <svg className={`bj-ring${ring! < 0.25 ? " low" : ""}`} width={size.w} height={size.h} aria-hidden>
+          <rect x="1.5" y="1.5" width={size.w - 3} height={size.h - 3} rx={(size.h - 3) / 2} pathLength={100}
+            strokeDasharray="100" strokeDashoffset={100 * (1 - ring!)} />
+        </svg>
+      )}
       {p ? <Mark name={p.name} hue={p.hue} size={52} src={p.pfp} /> : <span className="bj-ghost" aria-hidden />}
       <div>
         <span className={`bj-tag${me ? " me" : ""}`}>{tag ?? (me ? "YOU" : "OPPONENT")}</span>

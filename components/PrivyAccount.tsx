@@ -12,13 +12,13 @@ import { Mark } from "@/components/Mark";
 import { ProfileContext } from "@/components/ProfileContext";
 import { WalletModal } from "@/components/WalletModal";
 import { api, setTokenGetter } from "@/lib/api-client";
-import { setPayBet } from "@/lib/pay-bet";
+import { setPayBet, type PayTarget } from "@/lib/pay-bet";
 import { setPayTip } from "@/lib/pay-tip";
 import { TransactionList } from "@/components/TransactionList";
 import { TipInbox } from "@/components/TipInbox";
 import { savePfp, shrinkPfp } from "@/lib/pfp";
 import { isHoldingBalance, subscribeBalanceHold, useHeldSol } from "@/lib/balanceHold";
-import { armedTipCover, getSession, resetSession, useSession } from "@/lib/session";
+import { armedTipCover, getSession, resetSession, setSession, useSession } from "@/lib/session";
 import { CHAIN, NETWORK, connection } from "@/lib/solana";
 
 const MEMO_PROGRAM = new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
@@ -160,6 +160,10 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
     if (ready && !authenticated) resetSession();
   }, [ready, authenticated]);
 
+  useEffect(() => {
+    setSession({ walletSol });
+  }, [walletSol]);
+
   const refreshWallet = useCallback(async () => {
     if (!address) return;
     try {
@@ -225,14 +229,14 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
 
   // Privy wallet IS the player balance: bets send SOL from it; wins pay back to it.
   const payBetFromWallet = useCallback(
-    async (sol: number) => {
+    async (sol: number, target?: PayTarget): Promise<unknown> => {
       const s = getSession();
       const betLamports = Math.round(sol * LAMPORTS_PER_SOL);
-      const { cover, noticeId } = armedTipCover(betLamports);
+      // Tip vouchers only cover jackpot bets.
+      const { cover, noticeId } = target ? { cover: 0, noticeId: null } : armedTipCover(betLamports);
       const walletLamports = betLamports - cover;
       if (walletLamports <= 0) {
-        await api("/api/bet", { method: "POST", body: { sol, noticeId } });
-        return;
+        return api("/api/bet", { method: "POST", body: { sol, noticeId } });
       }
       if (!wallet || !s.house || !s.depositCode) {
         throw new Error("Wallet is still loading. Try again in a moment.");
@@ -275,8 +279,11 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
         else await sleep(1000);
       }
       if (!confirmed) throw new Error("Payment sent but not confirmed yet. Please try again shortly.");
-      await api("/api/bet", { method: "POST", body: { sol, sig, noticeId } });
+      const out = target
+        ? await api(target.path, { method: "POST", body: { ...target.body, sol, sig } })
+        : await api("/api/bet", { method: "POST", body: { sol, sig, noticeId } });
       void refreshWallet();
+      return out;
     },
     [wallet, signAndSendTransaction, refreshWallet],
   );

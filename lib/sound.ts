@@ -156,3 +156,121 @@ export function placeSoft() {
   window.setTimeout(() => beep(392, 0.14, 0.022, "triangle"), 110);
 }
 
+
+/* ---------- blackjack ---------- */
+
+/** Short filtered noise burst: the body of a card sliding, flipping or tapping the felt. */
+function noise(dur: number, vol: number, opts: { from: number; to?: number; q?: number; type?: BiquadFilterType; delay?: number }) {
+  if (!enabled || !ctx || ctx.state !== "running") return;
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = opts.type ?? "bandpass";
+  filter.Q.value = opts.q ?? 1.2;
+  const t = ctx.currentTime + (opts.delay ?? 0);
+  filter.frequency.setValueAtTime(opts.from, t);
+  if (opts.to) filter.frequency.exponentialRampToValueAtTime(opts.to, t + dur);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(t);
+}
+
+const later = (ms: number, fn: () => void) => void window.setTimeout(fn, ms);
+
+/** A card leaves the deck: a quick swish that ends in a soft tap on the felt. */
+export function cardDeal() {
+  noise(0.22, 0.22, { from: 1200, to: 5200, q: 0.8 });
+  later(300, () => { noise(0.07, 0.3, { from: 700, q: 1.5 }); tone(150, 0.09, 0.07, "sine", { slideTo: 90 }); });
+}
+
+/** A card turns over. */
+export function cardFlip() {
+  noise(0.06, 0.2, { from: 3200, type: "highpass", q: 0.7 });
+  later(55, () => noise(0.05, 0.16, { from: 2400, type: "highpass", q: 0.7 }));
+}
+
+/** Hit pressed: two quick taps. */
+export function bjHit() {
+  noise(0.05, 0.3, { from: 900, q: 1.4 });
+  later(70, () => noise(0.05, 0.26, { from: 1100, q: 1.4 }));
+  tone(260, 0.08, 0.06, "triangle");
+}
+
+/** Stand pressed: a firm double knock on the table. */
+export function bjStand() {
+  tone(110, 0.14, 0.2, "sine", { slideTo: 70 });
+  noise(0.08, 0.3, { from: 400, q: 1 });
+  later(130, () => { tone(98, 0.18, 0.22, "sine", { slideTo: 60 }); noise(0.09, 0.34, { from: 350, q: 1 }); });
+}
+
+/** Busted: a falling buzz. */
+export function bjBust() {
+  tone(300, 0.4, 0.1, "sawtooth", { slideTo: 90 });
+  later(120, () => tone(220, 0.45, 0.08, "square", { slideTo: 60 }));
+}
+
+/** Match won: fanfare with a coin shimmer on top. */
+export function bjWin() {
+  unlockAudio();
+  const play = () => {
+    chime();
+    [1568, 2093, 2637, 3136].forEach((f, i) => later(500 + i * 70, () => tone(f, 0.3, 0.035, "sine")));
+    later(0, () => noise(0.5, 0.08, { from: 4000, to: 9000, type: "highpass", q: 0.5 }));
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** Match lost: a low drop, then the usual sigh. */
+export function bjLose() {
+  unlockAudio();
+  const play = () => {
+    tone(140, 0.5, 0.18, "sine", { slideTo: 55 });
+    later(120, lose);
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** One beat of the mining phase: a low machine pulse that rises a little each time. */
+export function minePulse(step: number) {
+  const f = 110 + (step % 8) * 14;
+  tone(f, 0.12, 0.09, "square", { slideTo: f * 0.7 });
+  noise(0.05, 0.12, { from: 2200, q: 2 });
+}
+
+/** The block is hashed: a bright rising sweep that lands on a stamp. */
+export function blockHashed() {
+  unlockAudio();
+  const play = () => {
+    tone(330, 0.28, 0.09, "triangle", { slideTo: 990 });
+    later(260, () => {
+      tone(659.25, 0.3, 0.09, "sine");
+      tone(987.77, 0.4, 0.07, "sine");
+      tone(80, 0.25, 0.22, "sine", { slideTo: 50 });
+      noise(0.1, 0.3, { from: 1500, q: 1 });
+    });
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** Someone joined your lobby. A clear two-note ding that stands out from the game sounds. */
+export function joinPing() {
+  unlockAudio();
+  const play = () => {
+    tone(880, 0.18, 0.12, "sine");
+    later(110, () => tone(1318.5, 0.26, 0.12, "sine"));
+    later(230, () => tone(1760, 0.4, 0.08, "triangle"));
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}

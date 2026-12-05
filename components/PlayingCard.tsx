@@ -62,17 +62,26 @@ export function PlayingCard({ card, faceUp, delay = 0, from, label }: {
   );
 }
 
-/** A 3D stack of face-down cards. */
+/** A 3D stack of face-down cards. One layer per two cards, each nudged a little so it looks hand-stacked. */
 export function Deck({ left }: { left: number }) {
-  const layers = Math.max(1, Math.min(14, Math.ceil(left / 4)));
+  const layers = Math.max(1, Math.ceil(left / 2));
+  const jitter = (i: number) => ((Math.sin(i * 12.9898) * 43758.5453) % 1);
   return (
     <div className="bj-deck" aria-label={`${left} cards left in the deck`}>
+      <div className="bj-deck-shadow" />
       <div className="bj-deck-3d">
-        {Array.from({ length: layers }, (_, i) => (
-          <div key={i} className="bj-deck-card" style={{ transform: `translateZ(${i * 3}px)` }}>
-            {i === layers - 1 && <CardBack />}
-          </div>
-        ))}
+        {Array.from({ length: layers }, (_, i) => {
+          const j = jitter(i);
+          return (
+            <div
+              key={i}
+              className={`bj-deck-card${i % 2 ? " alt" : ""}`}
+              style={{ transform: `translateZ(${i * 2.4}px) translate(${(j * 1.6).toFixed(2)}px,${(jitter(i + 7) * 1.6).toFixed(2)}px) rotate(${(j * 1.2).toFixed(2)}deg)` }}
+            >
+              {i === layers - 1 && <CardBack />}
+            </div>
+          );
+        })}
       </div>
       <span className="bj-deck-n">{left}</span>
     </div>

@@ -380,10 +380,10 @@ export async function view(did: string | null, id: number) {
     const at = seat === "A" ? m.a_at : m.b_at;
     return {
       pid, name: (seat === "A" ? m.a_name : m.b_name)!, hue: (seat === "A" ? m.a_hue : m.b_hue)!, pfp: pfpFor(pid),
-      // The opponent's state is shown (standing, bust) but never their cards or total.
-      state, cardCount: cards.length, cards: show ? cards : null,
+      // The opponent's cards, total and stand/bust status stay hidden until the match ends.
+      state: show ? state : null, cardCount: cards.length, cards: show ? cards : null,
       total: show && cards.length ? v.total : null, soft: show && v.soft, natural: show && isNatural(cards),
-      deadline: m.status === "playing" && state === "play" && at ? at + TURN_MS : null,
+      deadline: show && m.status === "playing" && state === "play" && at ? at + TURN_MS : null,
     };
   };
   let proof: (BlackjackProof & { reason: string | null }) | null = null;

@@ -5,19 +5,29 @@ import type { Card } from "@/lib/blackjackFair";
 const GLYPH = { S: "♠", H: "♥", D: "♦", C: "♣" } as const;
 const FACE = { J: "♞", Q: "♛", K: "♚" } as Record<string, string>;
 
+/** The Solzino S mark, drawn as a path so it renders the same everywhere. */
+export function SolzinoS({ className, fill }: { className?: string; fill: string }) {
+  return (
+    <svg className={className} viewBox="0 0 100 80" aria-hidden>
+      <path fill={fill} d="M30 4H96L82 22H46Q40 22 44 28L58 36Q70 42 66 56Q62 76 40 76H2L16 58H50Q56 58 52 52L38 44Q26 38 28 26Q30 4 30 4Z" />
+    </svg>
+  );
+}
+
 /** The Solzino card back: purple lattice with the S mark. */
 export function CardBack() {
   return (
     <div className="pc-back">
       <svg viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden>
         <defs>
+          <linearGradient id="bj-sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e4daff" /><stop offset="1" stopColor="#7c5cff" /></linearGradient>
           <pattern id="bj-lat" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <path d="M0 0H12M0 0V12" stroke="rgba(190,170,255,.16)" strokeWidth=".8" fill="none" />
           </pattern>
         </defs>
         <rect x="7" y="7" width="86" height="126" rx="7" fill="url(#bj-lat)" stroke="rgba(190,170,255,.4)" strokeWidth="1" />
       </svg>
-      <span className="pc-s">S</span>
+      <SolzinoS className="pc-s" fill="url(#bj-sg)" />
     </div>
   );
 }
@@ -28,6 +38,7 @@ function Face({ card }: { card: Card }) {
   const face = FACE[card.r];
   return (
     <div className={`pc-face${red ? " red" : ""}`}>
+      <SolzinoS className="pc-logo" fill="#7c5cff" />
       <span className="pc-corner tl"><b>{card.r}</b><i>{g}</i></span>
       <span className="pc-corner br"><b>{card.r}</b><i>{g}</i></span>
       {face ? (

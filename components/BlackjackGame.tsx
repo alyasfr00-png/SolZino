@@ -22,15 +22,30 @@ type MatchView = {
 const L = 1_000_000_000;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
-function Plate({ p, fallback, stake, total, status }: { p: SeatView | null; fallback: string; stake: number; total: string | null; status?: string }) {
+function Plate({ p, fallback, stake, status, me }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean }) {
   return (
-    <div className="bj-plate">
+    <div className={`bj-plate${me ? " me" : ""}`}>
       {p ? <Mark name={p.name} hue={p.hue} size={52} src={p.pfp} /> : <span className="bj-ghost" aria-hidden />}
       <div>
+        <span className={`bj-tag${me ? " me" : ""}`}>{me ? "YOU" : "OPPONENT"}</span>
         <b>{p?.name ?? fallback}</b>
         <span className="bj-pstake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{sol(stake)}</span>
-        {(total || status) && <small>{[total, status].filter(Boolean).join(" · ")}</small>}
+        {status && <small>{status}</small>}
       </div>
+    </div>
+  );
+}
+
+/** Big, obvious hand total. Hidden for the opponent until the cards are revealed. */
+function Total({ p, show }: { p: SeatView | null; show: boolean }) {
+  if (!p || p.cardCount === 0) return null;
+  const bust = p.state === "bust";
+  const label = bust ? "BUST" : p.natural ? "BLACKJACK" : "TOTAL";
+  const value = show && p.total != null ? p.total : "?";
+  return (
+    <div className={`bj-total${bust ? " bust" : ""}${p.natural ? " bj" : ""}${show ? "" : " hidden"}`} aria-label={`Total ${value}`}>
+      <b>{value}</b>
+      <small>{label}{show && p.soft && !p.natural && !bust ? " · soft" : ""}</small>
     </div>
   );
 }
@@ -49,15 +64,14 @@ function Hand({ seat, view, faceUp, from }: { seat: SeatView | null; view: Match
   );
 }
 
-/** Lands face-down, then turns over once it arrives. */
+/** Lands face-down, then turns over once it arrives. Polling must not restart this, so it keys off mount only. */
 function RevealCard({ card, faceUp, delay, from }: { card: Card | null; faceUp: boolean; delay: number; from: "top" | "bottom" }) {
-  const [up, setUp] = useState(false);
+  const [landed, setLanded] = useState(false);
   useEffect(() => {
-    if (!faceUp || !card) return setUp(false);
-    const id = window.setTimeout(() => setUp(true), delay + 650);
+    const id = window.setTimeout(() => setLanded(true), delay + 650);
     return () => window.clearTimeout(id);
-  }, [faceUp, card, delay]);
-  return <PlayingCard card={card} faceUp={up} delay={delay} from={from} />;
+  }, [delay]);
+  return <PlayingCard card={card} faceUp={faceUp && landed} delay={delay} from={from} />;
 }
 
 export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void }) {
@@ -166,20 +180,13 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
         {m && (
           <div className="bj-table">
             <div className="bj-seat top">
-              <Plate p={opp} fallback="Opponent" stake={m.stake} total={over && opp?.total != null ? `${opp.natural ? "Blackjack" : opp.total}` : null} status={stateText(opp)} />
+              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} me={false} />
               {opp ? <Hand seat={opp} view={m} faceUp={over} from="top" /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
+              <Total p={opp} show={!!over} />
             </div>
-            <div className="bj-vs" aria-hidden>VS</div>
-            <div className="bj-seat bottom">
-              <Plate p={you} fallback="You" stake={m.stake} total={you?.total != null ? `${you.natural ? "Blackjack" : you.total}${you.soft && !you.natural ? " (soft)" : ""}` : null} status={stateText(you)} />
-              {you ? <Hand seat={you} view={m} faceUp from="bottom" /> : (
-                <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
-              )}
-            </div>
-            <Deck left={52 - m.cardsDealt} />
-            {over && (
+            {over ? (
               <div className={`bj-result ${outcome}`}>
                 <b>{outcome === "win" ? "You win" : outcome === "lose" ? "You lose" : outcome === "push" ? "Push" : `${winnerName ?? "Nobody"} wins`}</b>
                 <span>
@@ -187,7 +194,17 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
                   {m.reason && outcome !== "push" ? ` · ${m.reason}` : ""}
                 </span>
               </div>
+            ) : (
+              <div className="bj-vs" aria-hidden>VS</div>
             )}
+            <div className="bj-seat bottom">
+              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} me />
+              {you ? <Hand seat={you} view={m} faceUp from="bottom" /> : (
+                <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
+              )}
+              <Total p={you} show />
+            </div>
+            <Deck left={52 - m.cardsDealt} />
           </div>
         )}
 

@@ -11,7 +11,7 @@ type Card = {
   wager: number; payout: number; pot: number; chance: number;
 };
 type Item = {
-  id: string; kind: string; label: string; lamports: number; at: number;
+  id: string; kind: string; game: "jackpot" | "blackjack" | null; label: string; lamports: number; at: number;
   status: "done" | "pending" | "failed"; sig: string | null; round: number | null; card: Card | null;
 };
 
@@ -21,6 +21,7 @@ export function TransactionList() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [card, setCard] = useState<Card | null>(null);
+  const [tab, setTab] = useState<"all" | "jackpot" | "blackjack">("all");
 
   useEffect(() => {
     let stop = false;
@@ -30,16 +31,29 @@ export function TransactionList() {
     return () => { stop = true; };
   }, []);
 
+  const shown = items ? items.filter((t) => tab === "all" || t.game === tab) : null;
   const cluster = NETWORK === "mainnet-beta" ? "" : `?cluster=${NETWORK}`;
 
   return (
     <section className="tx-list">
       {err && <p className="err">{err}</p>}
       {!err && items == null && <p className="small">Loading...</p>}
-      {items && items.length === 0 && <p className="small">No transactions yet.</p>}
       {items && items.length > 0 && (
+        <div role="tablist" aria-label="Game" style={{ display: "flex", gap: 6, margin: "4px 0 2px" }}>
+          {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"]] as const).map(([id, label]) => (
+            <button
+              key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              style={{ padding: "4px 12px", borderRadius: 999, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",
+                border: "1px solid rgba(255,255,255,.18)", background: tab === id ? "rgba(124,92,255,.45)" : "transparent" }}
+            >{label}</button>
+          ))}
+        </div>
+      )}
+      {items && items.length === 0 && <p className="small">No transactions yet.</p>}
+      {shown && items && items.length > 0 && shown.length === 0 && <p className="small">No {tab} transactions yet.</p>}
+      {shown && shown.length > 0 && (
         <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, maxHeight: 420, overflowY: "auto" }}>
-          {items.map((t) => (
+          {shown.map((t) => (
             <li key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid rgba(255,255,255,.08)", fontSize: 13 }}>
               <span>
                 {t.label}

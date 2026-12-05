@@ -3,7 +3,6 @@
 import type { Card } from "@/lib/blackjackFair";
 
 const GLYPH = { S: "♠", H: "♥", D: "♦", C: "♣" } as const;
-const FACE = { J: "♞", Q: "♛", K: "♚" } as Record<string, string>;
 
 /** The Solzino S mark, drawn as a path so it renders the same everywhere. */
 export function SolzinoS({ className, stroke }: { className?: string; stroke: string }) {
@@ -37,17 +36,11 @@ export function CardBack() {
 function Face({ card }: { card: Card }) {
   const red = card.s === "H" || card.s === "D";
   const g = GLYPH[card.s];
-  const face = FACE[card.r];
   return (
     <div className={`pc-face${red ? " red" : ""}`}>
       <SolzinoS className="pc-logo" stroke="#6a47e8" />
       <span className="pc-corner tl"><b>{card.r}</b><i>{g}</i></span>
       <span className="pc-corner br"><b>{card.r}</b><i>{g}</i></span>
-      {face ? (
-        <span className="pc-court"><em>{face}</em><i>{g}</i></span>
-      ) : (
-        <span className="pc-pip">{g}</span>
-      )}
     </div>
   );
 }
@@ -89,7 +82,7 @@ export function Deck({ left }: { left: number }) {
             <div
               key={i}
               className={`bj-deck-card${i % 2 ? " alt" : ""}`}
-              style={{ transform: `translateZ(${(i * 1.25).toFixed(2)}px) translate(${(j * 1.8).toFixed(2)}px,${(jitter(i + 7) * 1.8).toFixed(2)}px) rotate(${(j * 1.4).toFixed(2)}deg)` }}
+              style={{ transform: `translateZ(${(i * 1.7).toFixed(2)}px) translate(${(j * 1.8).toFixed(2)}px,${(jitter(i + 7) * 1.8).toFixed(2)}px) rotate(${(j * 1.4).toFixed(2)}deg)` }}
             >
               {i === layers - 1 && <CardBack />}
             </div>

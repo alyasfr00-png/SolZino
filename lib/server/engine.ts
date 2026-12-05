@@ -730,6 +730,19 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     d: row.winner_pid === pid ? (row.payout ?? 0) - row.lamports : -row.lamports,
   }));
 
+  // Blackjack: net result of each settled match for this player.
+  let bjHistory: { at: number; d: number }[] = [];
+  try {
+    bjHistory = all<{ a_pid: string; stake: number; winner: string | null; payout: number | null; at: number | null }>(
+      `SELECT a_pid, stake, winner, payout, settled_at AS at FROM bj_matches
+       WHERE status = 'settled' AND (a_pid = ? OR b_pid = ?) ORDER BY settled_at ASC, id ASC`, pid, pid,
+    ).map((m) => {
+      const seat = m.a_pid === pid ? "A" : "B";
+      const d = m.winner === "push" || m.winner == null ? 0 : m.winner === seat ? (m.payout ?? 0) - m.stake : -m.stake;
+      return { at: m.at ?? 0, d };
+    });
+  } catch { /* the blackjack table does not exist until the first match */ }
+
   return {
     pid, name: user?.name ?? seen!.name, hue: user?.hue ?? seen!.hue, bot: pid.startsWith("bot_"), self,
     wagered: played.wagered, won: wins.won, pnl: wins.won - played.wagered, rounds: played.rounds, wins: wins.wins,
@@ -738,6 +751,7 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     playthrough: self ? Number(user!.playthrough ?? 0) : null,
     pfp: user?.pfp ?? pfpFor(pid),
     history,
+    bjHistory,
   };
 }
 
@@ -874,6 +888,8 @@ export async function snapshot(did: string | null): Promise<ServerState> {
 export type TxItem = {
   id: string;
   kind: "bet" | "win" | "refund" | "deposit" | "cashout" | "tip_in" | "credit";
+  /** Which game the movement belongs to; null for deposits, cash-outs and tips. */
+  game: "jackpot" | "blackjack" | null;
   label: string;
   lamports: number; // signed: negative = money out of the player
   at: number;
@@ -917,7 +933,7 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
   for (const b of all<{ id: number; round_id: number; lamports: number; at: number; sig: string | null }>(
     "SELECT id, round_id, lamports, at, sig FROM bets WHERE did = ? ORDER BY id DESC LIMIT ?", did, cap,
   )) {
-    items.push({ id: `b${b.id}`, kind: "bet", label: `Joined round ${b.round_id}`, lamports: -b.lamports, at: b.at, status: "done", sig: b.sig ?? null, round: b.round_id, card: cardFor(b.round_id) });
+    items.push({ id: `b${b.id}`, game: "jackpot", kind: "bet", label: `Joined round ${b.round_id}`, lamports: -b.lamports, at: b.at, status: "done", sig: b.sig ?? null, round: b.round_id, card: cardFor(b.round_id) });
   }
 
   for (const l of all<{ id: number; kind: string; lamports: number; ref: string; at: number }>(
@@ -929,25 +945,56 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
     const roundId = round ? Number(round[1]) : null;
     if (l.kind === "payout_sent" || l.kind === "payout_credit") {
       const sig = roundId != null ? one<{ payout_sig: string | null }>("SELECT payout_sig FROM rounds WHERE id = ?", roundId)?.payout_sig ?? null : null;
-      items.push({ id: `l${l.id}`, kind: "win", label: `Won round ${roundId ?? ""}`.trim(), lamports: l.lamports, at: l.at, status: "done", sig, round: roundId, card: cardFor(roundId) });
+      items.push({ id: `l${l.id}`, game: "jackpot", kind: "win", label: `Won round ${roundId ?? ""}`.trim(), lamports: l.lamports, at: l.at, status: "done", sig, round: roundId, card: cardFor(roundId) });
     } else if (l.kind === "refund") {
-      items.push({ id: `l${l.id}`, kind: "refund", label: `Refund, round ${roundId ?? ""}`.trim(), lamports: l.lamports, at: l.at, status: "done", sig: null, round: roundId, card: null });
+      items.push({ id: `l${l.id}`, game: "jackpot", kind: "refund", label: `Refund, round ${roundId ?? ""}`.trim(), lamports: l.lamports, at: l.at, status: "done", sig: null, round: roundId, card: null });
     } else if (l.kind === "deposit") {
-      items.push({ id: `l${l.id}`, kind: "deposit", label: "Deposit", lamports: l.lamports, at: l.at, status: "done", sig: l.ref, round: null, card: null });
+      items.push({ id: `l${l.id}`, game: null, kind: "deposit", label: "Deposit", lamports: l.lamports, at: l.at, status: "done", sig: l.ref, round: null, card: null });
     } else if (l.kind === "tip_in") {
-      items.push({ id: `l${l.id}`, kind: "tip_in", label: "Tip received", lamports: l.lamports, at: l.at, status: "done", sig: l.ref.length > 32 ? l.ref : null, round: null, card: null });
+      items.push({ id: `l${l.id}`, game: null, kind: "tip_in", label: "Tip received", lamports: l.lamports, at: l.at, status: "done", sig: l.ref.length > 32 ? l.ref : null, round: null, card: null });
     } else if (l.kind === "withdraw_refund") {
-      items.push({ id: `l${l.id}`, kind: "refund", label: "Cash-out failed, refunded", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null, card: null });
+      items.push({ id: `l${l.id}`, game: null, kind: "refund", label: "Cash-out failed, refunded", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null, card: null });
     } else {
-      items.push({ id: `l${l.id}`, kind: "credit", label: "Test credit", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null, card: null });
+      items.push({ id: `l${l.id}`, game: null, kind: "credit", label: "Test credit", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null, card: null });
     }
+  }
+
+  // Blackjack: stake paid, winnings or refund received, voucher stake returned.
+  for (const l of all<{ id: number; kind: string; lamports: number; ref: string; at: number }>(
+    `SELECT id, kind, lamports, ref, at FROM ledger
+     WHERE did = ? AND kind IN ('bj_pay','bj_stake','bj_payout','bj_credit','bj_tip_refund','tip_wager')
+     ORDER BY id DESC LIMIT ?`, did, cap,
+  )) {
+    let matchId: number | null = null;
+    let label = "";
+    let kind: TxItem["kind"] = "bet";
+    let sig: string | null = null;
+    if (l.kind === "bj_pay") { label = "Blackjack stake"; sig = l.ref.length > 32 ? l.ref : null; }
+    else if (l.kind === "bj_stake") { label = "Blackjack stake"; }
+    else if (l.kind === "tip_wager") {
+      if (!l.ref.startsWith("bjtw-")) continue;
+      label = "Blackjack stake (voucher)";
+    } else if (l.kind === "bj_tip_refund") {
+      const m = /^bjr(\d+)/.exec(l.ref);
+      matchId = m ? Number(m[1]) : null;
+      label = "Blackjack stake returned to vouchers"; kind = "refund";
+    } else {
+      const pid = /^bjp(\d+)/.exec(l.ref);
+      const pay = pid ? one<{ match_id: number; kind: string; sig: string | null }>("SELECT match_id, kind, sig FROM bj_payouts WHERE id = ?", Number(pid[1])) : undefined;
+      matchId = pay?.match_id ?? null;
+      sig = l.kind === "bj_payout" ? pay?.sig ?? null : null;
+      kind = pay?.kind === "refund" ? "refund" : "win";
+      label = kind === "refund" ? "Blackjack refund" : "Blackjack win";
+    }
+    if (matchId != null) label += ` #${matchId}`;
+    items.push({ id: `l${l.id}`, game: "blackjack", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null });
   }
 
   for (const w of all<{ id: number; lamports: number; status: string; sig: string | null; at: number }>(
     "SELECT id, lamports, status, sig, at FROM withdrawals WHERE did = ? ORDER BY id DESC LIMIT ?", did, cap,
   )) {
     items.push({
-      id: `w${w.id}`, kind: "cashout", label: "Cash-out", lamports: -w.lamports, at: w.at,
+      id: `w${w.id}`, game: null, kind: "cashout", label: "Cash-out", lamports: -w.lamports, at: w.at,
       status: w.status === "sent" ? "done" : w.status === "failed" ? "failed" : "pending", sig: w.sig, round: null, card: null,
     });
   }

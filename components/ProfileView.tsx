@@ -48,6 +48,7 @@ export function ProfileView({
   const wagered = stats.wagered / L;
   const pnl = stats.pnl / L;
   const up = pnl >= 0;
+  const [chartGame, setChartGame] = useState<"jackpot" | "blackjack">("jackpot");
   const [pfp, setPfp] = useState<string | null>(stats.pfp);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [tipOpen, setTipOpen] = useState(false);
@@ -142,11 +143,20 @@ export function ProfileView({
           </div>
         </div>
 
-        <ProfitChart history={stats.history ?? []} />
+        <div role="tablist" aria-label="Chart game" style={{ display: "flex", gap: 6, margin: "0 0 8px" }}>
+          {([["jackpot", "Jackpot"], ["blackjack", "Blackjack"]] as const).map(([id, label]) => (
+            <button
+              key={id} type="button" role="tab" aria-selected={chartGame === id} onClick={() => setChartGame(id)}
+              style={{ padding: "4px 14px", borderRadius: 999, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",
+                border: "1px solid rgba(255,255,255,.18)", background: chartGame === id ? "rgba(124,92,255,.45)" : "transparent" }}
+            >{label}</button>
+          ))}
+        </div>
+        <ProfitChart history={(chartGame === "blackjack" ? stats.bjHistory : stats.history) ?? []} />
 
         {stats.self && ownTip > 0 && (
           <p className="pf-tip-note">
-            You have {ownTip.toFixed(3)} SOL in tip vouchers. Open notifications, tap one, then Join jackpot. Needs 1x playthrough. A win pays your wallet.
+            You have {ownTip.toFixed(3)} SOL in tip vouchers. Open notifications, tap one, then join the jackpot or a Blackjack match. Needs 1x playthrough. A win pays your wallet.
           </p>
         )}
 

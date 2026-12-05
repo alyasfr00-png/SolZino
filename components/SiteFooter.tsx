@@ -26,9 +26,10 @@ export function SiteFooter() {
         </a>
       </div>
       <p>
-        Solzino is an on-chain Solana jackpot casino. Every round is one pot and one winner, and your chance of winning is your share of the pot.
-        Rounds are provably fair, so anyone can check the result after the draw. Join from your wallet, play in seconds, and winnings are paid straight to your wallet.
-        Tip other players, watch the live winners, and track your wagered total and net profit on your profile.
+        Solzino is an on-chain Solana casino with two games. In the jackpot, every round is one pot and one winner, and your chance of winning is your share of the pot.
+        In Blackjack you play one on one against another player for the same stake: highest hand without going over 21 wins, a bust waits for the other player to finish, and a tie refunds both stakes.
+        Every round and every deck is provably fair, so anyone can check the result afterwards. Play from your wallet in seconds, use tip vouchers in either game, and winnings are paid straight to your wallet.
+        Tip other players, watch the live winners, and track your wagered total and net profit on your profile, with a chart for each game.
       </p>
     </footer>
   );

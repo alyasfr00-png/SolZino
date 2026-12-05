@@ -22,6 +22,8 @@ export type ProfileStats = {
   pfp: string | null;
   /** Net result of each settled round (lamports) with settle time (ms), oldest → newest */
   history: { at: number; d: number }[];
+  /** Same for settled Blackjack matches */
+  bjHistory?: { at: number; d: number }[];
 };
 
 export type RoundStatus = "open" | "countdown" | "locked" | "settled" | "void";

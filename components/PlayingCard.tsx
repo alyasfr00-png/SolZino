@@ -6,10 +6,12 @@ const GLYPH = { S: "♠", H: "♥", D: "♦", C: "♣" } as const;
 const FACE = { J: "♞", Q: "♛", K: "♚" } as Record<string, string>;
 
 /** The Solzino S mark, drawn as a path so it renders the same everywhere. */
-export function SolzinoS({ className, fill }: { className?: string; fill: string }) {
+export function SolzinoS({ className, stroke }: { className?: string; stroke: string }) {
   return (
-    <svg className={className} viewBox="0 0 100 80" aria-hidden>
-      <path fill={fill} d="M30 4H96L82 22H46Q40 22 44 28L58 36Q70 42 66 56Q62 76 40 76H2L16 58H50Q56 58 52 52L38 44Q26 38 28 26Q30 4 30 4Z" />
+    <svg className={className} viewBox="0 0 100 100" aria-hidden>
+      <g transform="translate(6 0) skewX(-12)">
+        <path d="M76 24H38Q22 24 22 38Q22 48 38 50L62 54Q78 56 78 68Q78 78 62 78H20" fill="none" stroke={stroke} strokeWidth="15" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
     </svg>
   );
 }
@@ -27,7 +29,7 @@ export function CardBack() {
         </defs>
         <rect x="7" y="7" width="86" height="126" rx="7" fill="url(#bj-lat)" stroke="rgba(190,170,255,.4)" strokeWidth="1" />
       </svg>
-      <SolzinoS className="pc-s" fill="url(#bj-sg)" />
+      <SolzinoS className="pc-s" stroke="url(#bj-sg)" />
     </div>
   );
 }
@@ -38,7 +40,7 @@ function Face({ card }: { card: Card }) {
   const face = FACE[card.r];
   return (
     <div className={`pc-face${red ? " red" : ""}`}>
-      <SolzinoS className="pc-logo" fill="#7c5cff" />
+      <SolzinoS className="pc-logo" stroke="#6a47e8" />
       <span className="pc-corner tl"><b>{card.r}</b><i>{g}</i></span>
       <span className="pc-corner br"><b>{card.r}</b><i>{g}</i></span>
       {face ? (
@@ -73,9 +75,9 @@ export function PlayingCard({ card, faceUp, delay = 0, from, label }: {
   );
 }
 
-/** A 3D stack of face-down cards. One layer per two cards, each nudged a little so it looks hand-stacked. */
+/** A 3D stack of face-down cards: one layer per card, each nudged slightly so it looks hand-stacked. */
 export function Deck({ left }: { left: number }) {
-  const layers = Math.max(1, Math.ceil(left / 2));
+  const layers = Math.max(1, Math.min(52, left));
   const jitter = (i: number) => ((Math.sin(i * 12.9898) * 43758.5453) % 1);
   return (
     <div className="bj-deck" aria-label={`${left} cards left in the deck`}>
@@ -87,7 +89,7 @@ export function Deck({ left }: { left: number }) {
             <div
               key={i}
               className={`bj-deck-card${i % 2 ? " alt" : ""}`}
-              style={{ transform: `translateZ(${i * 2.4}px) translate(${(j * 1.6).toFixed(2)}px,${(jitter(i + 7) * 1.6).toFixed(2)}px) rotate(${(j * 1.2).toFixed(2)}deg)` }}
+              style={{ transform: `translateZ(${(i * 1.25).toFixed(2)}px) translate(${(j * 1.8).toFixed(2)}px,${(jitter(i + 7) * 1.8).toFixed(2)}px) rotate(${(j * 1.4).toFixed(2)}deg)` }}
             >
               {i === layers - 1 && <CardBack />}
             </div>

@@ -5,7 +5,7 @@ import { newClientSeed, CardsIcon } from "@/components/BlackjackLobby";
 import { Mark } from "@/components/Mark";
 import { Deck, PlayingCard } from "@/components/PlayingCard";
 import { api } from "@/lib/api-client";
-import { verifyBlackjack, type BlackjackProof, type Card, type Seat } from "@/lib/blackjackFair";
+import { handValue, isNatural, verifyBlackjack, type BlackjackProof, type Card, type Seat } from "@/lib/blackjackFair";
 import { getPayBet } from "@/lib/pay-bet";
 import { getSession } from "@/lib/session";
 import { blockHashed, bjBust, bjHit, bjLose, bjStand, bjWin, cardDeal, cardFlip, minePulse, settle } from "@/lib/sound";
@@ -42,42 +42,58 @@ function Plate({ p, fallback, stake, status, me }: { p: SeatView | null; fallbac
   );
 }
 
-/** Big, obvious hand total. Hidden for the opponent until the cards are revealed. */
-function Total({ p, show }: { p: SeatView | null; show: boolean }) {
-  if (!p || p.cardCount === 0) return null;
-  const bust = p.state === "bust";
-  const label = bust ? "BUST" : p.natural ? "BLACKJACK" : "TOTAL";
-  const value = show && p.total != null ? p.total : "?";
+/** Big, obvious hand total, worked out from the cards that have actually landed. The opponent shows ? until the reveal. */
+function Total({ cards, show, hidden }: { cards: Card[]; show: boolean; hidden: boolean }) {
+  if (cards.length < 2) return null;
+  const v = handValue(cards);
+  const natural = isNatural(cards);
+  const label = v.bust ? "BUST" : natural ? "BLACKJACK" : "TOTAL";
+  const value = hidden ? "?" : v.total;
   return (
-    <div className={`bj-total${bust ? " bust" : ""}${p.natural ? " bj" : ""}${show ? "" : " hidden"}`} aria-label={`Total ${value}`}>
+    <div className={`bj-total${show && v.bust ? " bust" : ""}${show && natural ? " bj" : ""}${hidden ? " hidden" : " reveal"}`} aria-label={`Total ${value}`}>
       <b>{value}</b>
-      <small>{label}{show && p.soft && !p.natural && !bust ? " · soft" : ""}</small>
+      <small>{hidden ? "TOTAL" : label}{!hidden && v.soft && !natural && !v.bust ? " · soft" : ""}</small>
     </div>
   );
 }
 
-function Hand({ seat, view, faceUp, from }: { seat: SeatView | null; view: MatchView; faceUp: boolean; from: "top" | "bottom" }) {
+function Hand({ seat, view, faceUp, from, mine }: { seat: SeatView | null; view: MatchView; faceUp: boolean; from: "top" | "bottom"; mine: boolean }) {
   const count = seat?.cardCount ?? 0;
+  const [landed, setLanded] = useState(0);
+  const onLand = useCallback(() => setLanded((n) => n + 1), []);
+  const cards = seat?.cards ?? null;
+  // Only count cards that have finished flying in, so a total never appears before its card.
+  const seen = cards ? cards.slice(0, Math.min(landed, cards.length)) : [];
+  const allIn = landed >= count && count > 0;
   return (
-    <div className={`bj-hand ${from}`}>
-      {Array.from({ length: count }, (_, i) => {
-        const isA = seat === view.A;
-        // Opening deal goes A, B, A, B; later hits fly in at once.
-        const delay = i < 2 ? 250 + (isA ? i * 2 : i * 2 + 1) * DEAL_STEP : 0;
-        return <RevealCard key={i} card={seat?.cards?.[i] ?? null} faceUp={faceUp} delay={delay} from={from} />;
-      })}
-    </div>
+    <>
+      <div className={`bj-hand ${from}`}>
+        {Array.from({ length: count }, (_, i) => {
+          const isA = seat === view.A;
+          // Opening deal goes A, B, A, B; later hits fly in at once.
+          const delay = i < 2 ? 250 + (isA ? i * 2 : i * 2 + 1) * DEAL_STEP : 0;
+          return <RevealCard key={i} card={cards?.[i] ?? null} faceUp={faceUp} delay={delay} from={from} onLand={onLand} />;
+        })}
+      </div>
+      {mine ? (
+        <Total cards={seen} show hidden={false} />
+      ) : faceUp ? (
+        allIn && cards ? <Total cards={cards} show hidden={false} /> : null
+      ) : (
+        landed >= 2 ? <Total cards={Array.from({ length: Math.min(landed, count) }, () => ({ r: "2", s: "S" as const }))} show={false} hidden /> : null
+      )}
+    </>
   );
 }
 
 /** Flies in from the deck face-down, then turns over once it has landed. Keyed on mount so polling never restarts it. */
-function RevealCard({ card, faceUp, delay, from }: { card: Card | null; faceUp: boolean; delay: number; from: "top" | "bottom" }) {
+function RevealCard({ card, faceUp, delay, from, onLand }: { card: Card | null; faceUp: boolean; delay: number; from: "top" | "bottom"; onLand: () => void }) {
   const [landed, setLanded] = useState(false);
   useEffect(() => {
     const dealt = window.setTimeout(cardDeal, delay);
-    const done = window.setTimeout(() => setLanded(true), delay + DEAL_FLY);
+    const done = window.setTimeout(() => { setLanded(true); onLand(); }, delay + DEAL_FLY);
     return () => { window.clearTimeout(dealt); window.clearTimeout(done); };
-  }, [delay]);
+  }, [delay, onLand]);
   const up = faceUp && landed;
   const was = useRef(false);
   useEffect(() => {
@@ -229,10 +245,9 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
           <div className="bj-table">
             <div className="bj-seat top">
               <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} me={false} />
-              {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" /> : (
+              {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" mine={false} /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
-              {!dealing && <Total p={opp} show={!!over} />}
             </div>
             {over ? (
               <div className={`bj-result ${outcome}`}>
@@ -247,10 +262,9 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
             )}
             <div className="bj-seat bottom">
               <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} me />
-              {you && !dealing ? <Hand seat={you} view={m} faceUp from="bottom" /> : (
+              {you && !dealing ? <Hand seat={you} view={m} faceUp from="bottom" mine /> : (
                 <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
-              {!dealing && <Total p={you} show />}
             </div>
             <Deck left={dealing || m.status === "waiting" ? 52 : 52 - m.cardsDealt} />
             {dealing && (

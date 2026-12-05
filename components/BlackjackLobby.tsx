@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BlackjackGame } from "@/components/BlackjackGame";
 import { useSolUsd } from "@/hooks/useSolUsd";
 import { api } from "@/lib/api-client";
-import { getPayBet } from "@/lib/pay-bet";
+import { payBlackjack } from "@/lib/bj-pay";
 import { getSession, setSession, useSession } from "@/lib/session";
 
 type Row = { id: number; stake: number; players: 1 | 2; status: "waiting" | "playing" | "settled"; mine: boolean };
@@ -67,9 +67,7 @@ export function BlackjackLobby({ initialOpen = null }: { initialOpen?: number | 
     if (!Number.isFinite(value) || value <= 0) return setErr("Enter a bet amount greater than 0.");
     setBusy(true);
     try {
-      const target = { path: "/api/blackjack", body: { action: "create", clientSeed: newClientSeed() } };
-      const pay = getPayBet();
-      const out = (pay ? await pay(value, target) : await api("/api/blackjack", { method: "POST", body: { ...target.body, sol: value } })) as { id: number };
+      const out = (await payBlackjack(value, { action: "create", clientSeed: newClientSeed() })) as { id: number };
       setAmount("");
       void load();
       setOpen(out.id);
@@ -86,10 +84,7 @@ export function BlackjackLobby({ initialOpen = null }: { initialOpen?: number | 
     if (!getSession().pid) return void window.dispatchEvent(new Event("solzino:login"));
     setJoining(m.id);
     try {
-      const target = { path: "/api/blackjack", body: { action: "join", id: m.id, clientSeed: newClientSeed() } };
-      const pay = getPayBet();
-      if (pay) await pay(m.stake / L, target);
-      else await api("/api/blackjack", { method: "POST", body: { ...target.body, sol: m.stake / L } });
+      await payBlackjack(m.stake / L, { action: "join", id: m.id, clientSeed: newClientSeed() });
       void load();
       setOpen(m.id);
     } catch (e) {

@@ -6,7 +6,7 @@ import { Mark } from "@/components/Mark";
 import { Deck, PlayingCard } from "@/components/PlayingCard";
 import { api } from "@/lib/api-client";
 import { handValue, isNatural, verifyBlackjack, type BlackjackProof, type Card, type Seat } from "@/lib/blackjackFair";
-import { getPayBet } from "@/lib/pay-bet";
+import { payBlackjack } from "@/lib/bj-pay";
 import { getSession } from "@/lib/session";
 import { blockHashed, bjBust, bjHit, bjLose, bjStand, bjWin, cardDeal, cardFlip, minePulse, settle } from "@/lib/sound";
 
@@ -19,7 +19,16 @@ type MatchView = {
   startedAt: number | null; mySeat: Seat | null; A: SeatView | null; B: SeatView | null; cardsDealt: number;
   winner: "A" | "B" | "push" | null; reason: string | null; fee: number | null; payout: number | null;
   proof: (BlackjackProof & { reason: string | null }) | null; now: number;
+  myPayout?: { kind: string; status: string; lamports: number } | null; myTip?: number;
 };
+
+function payNote(status: string, kind: string) {
+  const what = kind === "win" ? "Winnings" : "Refund";
+  if (status === "sent") return `${what} sent to your wallet.`;
+  if (status === "ledger") return `${what} added to your balance.`;
+  if (status === "submitted") return `${what} sent, confirming…`;
+  return `${what} being paid out…`;
+}
 const L = 1_000_000_000;
 const DEAL_STEP = 520; // ms between the four opening cards
 const DEAL_FLY = 1100; // ms a card spends travelling from the deck
@@ -174,10 +183,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
     if (!m) return;
     setBusy(true); setErr(null);
     try {
-      const target = { path: "/api/blackjack", body: { action: "join", id, clientSeed: newClientSeed() } };
-      const pay = getPayBet();
-      if (pay) await pay(m.stake / L, target);
-      else await api("/api/blackjack", { method: "POST", body: { ...target.body, sol: m.stake / L } });
+      await payBlackjack(m.stake / L, { action: "join", id, clientSeed: newClientSeed() });
       await load();
     } catch (e) { setErr(e instanceof Error ? e.message : "Could not join."); } finally { setBusy(false); }
   }
@@ -253,9 +259,11 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
               <div className={`bj-result ${outcome}`}>
                 <b>{outcome === "win" ? "You win" : outcome === "lose" ? "You lose" : outcome === "push" ? "Push" : `${winnerName ?? "Nobody"} wins`}</b>
                 <span>
-                  {outcome === "push" ? "Tie. Both stakes are refunded." : outcome === "win" ? `+${sol(m.payout ?? 0)} SOL` : outcome === "lose" ? `-${sol(m.stake)} SOL` : `${sol(m.payout ?? 0)} SOL`}
+                  {outcome === "push" ? (m.reason === "Both players busted" ? "Tie, both busted. Stakes refunded." : "Tie. Both stakes are refunded.") : outcome === "win" ? `+${sol(m.payout ?? 0)} SOL` : outcome === "lose" ? `-${sol(m.stake)} SOL` : `${sol(m.payout ?? 0)} SOL`}
                   {m.reason && outcome !== "push" ? ` · ${m.reason}` : ""}
                 </span>
+                {m.myPayout && <small className="bj-paynote">{payNote(m.myPayout.status, m.myPayout.kind)}</small>}
+                {(m.myTip ?? 0) > 0 && outcome === "push" && <small className="bj-paynote">The voucher part went back to your tip balance.</small>}
               </div>
             ) : (
               <div className="bj-vs" aria-hidden>VS</div>

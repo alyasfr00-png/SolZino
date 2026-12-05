@@ -31,6 +31,7 @@ type M = {
   deck: string | null; a_cards: string | null; b_cards: string | null; hits: string | null;
   a_state: SeatState | null; b_state: SeatState | null; a_at: number | null; b_at: number | null;
   winner: "A" | "B" | "push" | null; reason: string | null; fee: number | null; payout: number | null;
+  turn: Seat | null; turn_at: number | null;
   a_tip: number | null; b_tip: number | null; a_notice: number | null; b_notice: number | null;
   created_at: number; started_at: number | null; settled_at: number | null;
 };
@@ -57,9 +58,10 @@ function ready() {
       did TEXT NOT NULL, lamports INTEGER NOT NULL, to_addr TEXT, status TEXT NOT NULL DEFAULT 'pending',
       sig TEXT, sent_at INTEGER, UNIQUE(match_id, seat, kind));
   `);
-  for (const col of ["a_tip", "b_tip", "a_notice", "b_notice"]) {
+  for (const col of ["a_tip", "b_tip", "a_notice", "b_notice", "turn_at"]) {
     try { db().exec(`ALTER TABLE bj_matches ADD COLUMN ${col} INTEGER`); } catch { /* already there */ }
   }
+  try { db().exec("ALTER TABLE bj_matches ADD COLUMN turn TEXT"); } catch { /* already there */ }
   g.__bjReady = true;
   // Idle players get stood and pending payouts get retried even when nobody is looking at the page.
   if (!g.__bjTimer) {
@@ -71,6 +73,15 @@ function ready() {
 const parse = <T>(s: string | null, fallback: T): T => (s ? (JSON.parse(s) as T) : fallback);
 const seatOf = (m: M, did: string | null): Seat | null => (!did ? null : m.a_did === did ? "A" : m.b_did === did ? "B" : null);
 const validSeed = (s: unknown): s is string => typeof s === "string" && /^[0-9a-zA-Z_-]{8,64}$/.test(s);
+
+/** Whose turn it is: players act one at a time. Matches from before turns existed fall back to the first seat still playing. */
+function turnOf(m: M): Seat | null {
+  if (m.status !== "playing") return null;
+  if (m.turn && (m.turn === "A" ? m.a_state : m.b_state) === "play") return m.turn;
+  return m.a_state === "play" ? "A" : m.b_state === "play" ? "B" : null;
+}
+const turnStart = (m: M) => m.turn_at ?? (turnOf(m) === "A" ? m.a_at : m.b_at) ?? 0;
+const INTRO_MS = 8_000; // the deal animation plays before the first clock starts
 
 /* ---------- payments ---------- */
 
@@ -223,8 +234,9 @@ export async function joinMatch(did: string, id: number, clientSeed: unknown, si
       const t = now();
       run(
         `UPDATE bj_matches SET status='playing', b_did=?, b_pid=?, b_name=?, b_hue=?, b_payer=?, b_seed=?, deck=?,
-         a_cards=?, b_cards=?, hits='[]', a_state='play', b_state='play', a_at=?, b_at=?, started_at=?, b_tip=?, b_notice=? WHERE id=? AND status='waiting'`,
-        did, user.pid, user.name, user.hue, payer, clientSeed, JSON.stringify(deck), JSON.stringify(a), JSON.stringify(b), t, t, t, fromTip, nid, id,
+         a_cards=?, b_cards=?, hits='[]', a_state='play', b_state='play', a_at=?, b_at=?, started_at=?, b_tip=?, b_notice=?, turn=?, turn_at=? WHERE id=? AND status='waiting'`,
+        did, user.pid, user.name, user.hue, payer, clientSeed, JSON.stringify(deck), JSON.stringify(a), JSON.stringify(b), t, t, t, fromTip, nid,
+        randomBytes(1)[0] & 1 ? "A" : "B", t + INTRO_MS, id,
       );
       const started = one<M>("SELECT * FROM bj_matches WHERE id = ?", id)!;
       resolve(started);
@@ -261,6 +273,7 @@ export async function act(did: string, id: number, move: "hit" | "stand") {
     if (m.status !== "playing") throw new ApiError("This match is over.");
     const st = seat === "A" ? m.a_state : m.b_state;
     if (st !== "play") throw new ApiError("You already finished your hand.");
+    if (turnOf(m) !== seat) throw new ApiError("It's not your turn.");
     applyMove(m, seat, move);
   });
   void processPayouts();
@@ -283,9 +296,12 @@ function applyMove(m: M, seat: Seat, move: "hit" | "stand") {
     m.hits = JSON.stringify(hits);
   }
   const t = now();
+  // After a hit the same player keeps the turn with a fresh clock; otherwise it passes to the other player if they still play.
+  const other: Seat = seat === "A" ? "B" : "A";
+  const next: Seat = state === "play" ? seat : (other === "A" ? m.a_state : m.b_state) === "play" ? other : seat;
   run(
-    `UPDATE bj_matches SET ${k}_cards = ?, ${k}_state = ?, ${k}_at = ?, hits = ? WHERE id = ?`,
-    JSON.stringify(cards), state, t, m.hits ?? "[]", m.id,
+    `UPDATE bj_matches SET ${k}_cards = ?, ${k}_state = ?, ${k}_at = ?, hits = ?, turn = ?, turn_at = ? WHERE id = ?`,
+    JSON.stringify(cards), state, t, m.hits ?? "[]", next, t, m.id,
   );
   resolve(one<M>("SELECT * FROM bj_matches WHERE id = ?", m.id)!);
 }
@@ -332,16 +348,12 @@ function settle(m: M, winner: "A" | "B" | "push", reason: string) {
 async function sweep() {
   ready();
   const cutoff = now() - TURN_MS;
-  const stale = all<M>(
-    "SELECT * FROM bj_matches WHERE status='playing' AND ((a_state='play' AND a_at < ?) OR (b_state='play' AND b_at < ?))",
-    cutoff, cutoff,
-  );
+  const stale = all<M>("SELECT * FROM bj_matches WHERE status='playing'").filter((m) => turnOf(m) && turnStart(m) < cutoff);
   for (const row of stale) {
     tx(() => {
-      let m = one<M>("SELECT * FROM bj_matches WHERE id = ?", row.id)!;
-      if (m.status !== "playing") return;
-      if (m.a_state === "play" && (m.a_at ?? 0) < cutoff) { applyMove(m, "A", "stand"); m = one<M>("SELECT * FROM bj_matches WHERE id = ?", row.id)!; }
-      if (m.status === "playing" && m.b_state === "play" && (m.b_at ?? 0) < cutoff) applyMove(m, "B", "stand");
+      const m = one<M>("SELECT * FROM bj_matches WHERE id = ?", row.id)!;
+      const seat = turnOf(m);
+      if (seat && turnStart(m) < cutoff) applyMove(m, seat, "stand");
     });
   }
   void processPayouts();
@@ -419,7 +431,7 @@ export async function listMatches(did: string | null) {
 
 type SeatView = {
   pid: string; name: string; hue: number; pfp: string | null; state: SeatState | null; cardCount: number;
-  cards: Card[] | null; total: number | null; soft: boolean; natural: boolean; deadline: number | null;
+  upCard: Card | null; cards: Card[] | null; total: number | null; soft: boolean; natural: boolean; deadline: number | null;
 };
 
 export async function view(did: string | null, id: number) {
@@ -435,13 +447,14 @@ export async function view(did: string | null, id: number) {
     const show = over || mine === seat;
     const v = handValue(cards);
     const state = seat === "A" ? m.a_state : m.b_state;
-    const at = seat === "A" ? m.a_at : m.b_at;
     return {
       pid, name: (seat === "A" ? m.a_name : m.b_name)!, hue: (seat === "A" ? m.a_hue : m.b_hue)!, pfp: pfpFor(pid),
       // The opponent's cards, total and stand/bust status stay hidden until the match ends.
-      state: show ? state : null, cardCount: cards.length, cards: show ? cards : null,
+      state: show ? state : null, cardCount: cards.length,
+      // Like a real table: one of the opponent's cards is face up.
+      upCard: !show && cards.length ? cards[0] : null, cards: show ? cards : null,
       total: show && cards.length ? v.total : null, soft: show && v.soft, natural: show && isNatural(cards),
-      deadline: show && m.status === "playing" && state === "play" && at ? at + TURN_MS : null,
+      deadline: m.status === "playing" && turnOf(m) === seat ? turnStart(m) + TURN_MS : null,
     };
   };
   let proof: (BlackjackProof & { reason: string | null }) | null = null;
@@ -461,7 +474,7 @@ export async function view(did: string | null, id: number) {
     myPayout: mineP ? { kind: mineP.kind, status: mineP.status, lamports: mineP.lamports } : null,
     myTip,
     id: m.id, status: m.status, stake: m.stake, seedHash: m.seed_hash, feeBps: FEE_BPS,
-    mySeat: mine, A: mk("A"), B: mk("B"),
+    mySeat: mine, turn: turnOf(m), A: mk("A"), B: mk("B"),
     startedAt: m.started_at, cardsDealt: m.status === "playing" || over ? 4 + parse<Seat[]>(m.hits, []).length : 0,
     winner: m.winner, reason: m.reason, fee: m.fee, payout: m.payout, turnMs: TURN_MS,
     creatorSeedCommitted: true, // creator's seed is stored when the match is created

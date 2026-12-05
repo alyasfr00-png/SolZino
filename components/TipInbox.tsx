@@ -12,7 +12,7 @@ function leftOf(n: Notice) {
   return Math.max(0, n.lamports - (n.played ?? 0));
 }
 
-/** Bell at the top right. Each tip is a voucher: tap it, then Join jackpot. */
+/** Bell at the top right. Each tip is a voucher: tap it, then join a jackpot round or a Blackjack match. */
 export function TipInbox() {
   const { notices, armedTip } = useSession();
   const [open, setOpen] = useState(false);
@@ -80,10 +80,10 @@ export function TipInbox() {
                       <strong>{n.fromName} tipped you {(n.lamports / L).toFixed(3)} SOL</strong>
                       <small>
                         {left <= 0
-                          ? "Played into the jackpot."
+                          ? "Already played."
                           : on
-                            ? "Ready. Hit Join jackpot. Needs 1x playthrough. A win pays your wallet."
-                            : "Needs 1x playthrough. Tap this, then Join jackpot. A win pays your wallet."}
+                            ? "Ready. Join the jackpot or a Blackjack match. Needs 1x playthrough. A win pays your wallet."
+                            : "Needs 1x playthrough. Tap this, then join the jackpot or Blackjack. A win pays your wallet."}
                       </small>
                     </button>
                   </li>

@@ -232,11 +232,13 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
     async (sol: number, target?: PayTarget): Promise<unknown> => {
       const s = getSession();
       const betLamports = Math.round(sol * LAMPORTS_PER_SOL);
-      // Tip vouchers only cover jackpot bets.
-      const { cover, noticeId } = target ? { cover: 0, noticeId: null } : armedTipCover(betLamports);
+      // An armed tip voucher covers part of the stake, for the jackpot and for blackjack.
+      const { cover, noticeId } = armedTipCover(betLamports);
       const walletLamports = betLamports - cover;
       if (walletLamports <= 0) {
-        return api("/api/bet", { method: "POST", body: { sol, noticeId } });
+        return target
+          ? api(target.path, { method: "POST", body: { ...target.body, sol, noticeId } })
+          : api("/api/bet", { method: "POST", body: { sol, noticeId } });
       }
       if (!wallet || !s.house || !s.depositCode) {
         throw new Error("Wallet is still loading. Try again in a moment.");
@@ -280,7 +282,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
       }
       if (!confirmed) throw new Error("Payment sent but not confirmed yet. Please try again shortly.");
       const out = target
-        ? await api(target.path, { method: "POST", body: { ...target.body, sol, sig } })
+        ? await api(target.path, { method: "POST", body: { ...target.body, sol, sig, noticeId } })
         : await api("/api/bet", { method: "POST", body: { sol, sig, noticeId } });
       void refreshWallet();
       return out;

@@ -16,9 +16,10 @@ export function POST(req: Request) {
     const body = await readJson(req);
     const sig = typeof body.sig === "string" && body.sig ? body.sig : null;
     const id = Number(body.id);
+    const noticeId = Number.isSafeInteger(Number(body.noticeId)) && body.noticeId != null ? Number(body.noticeId) : null;
     switch (body.action) {
-      case "create": return createMatch(did, toLamports(body.sol), body.clientSeed, sig);
-      case "join": return joinMatch(did, id, body.clientSeed, sig);
+      case "create": return createMatch(did, toLamports(body.sol), body.clientSeed, sig, noticeId);
+      case "join": return joinMatch(did, id, body.clientSeed, sig, noticeId);
       case "cancel": return cancelMatch(did, id);
       default: throw new ApiError("Unknown action.");
     }

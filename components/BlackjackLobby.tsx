@@ -41,6 +41,7 @@ export function BlackjackLobby() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState<number | null>(null);
+  const [joining, setJoining] = useState<number | null>(null);
   const [sort, setSort] = useState<"high" | "low" | "new">("high");
   const [filter, setFilter] = useState<"all" | "s" | "m" | "l">("all");
 
@@ -76,6 +77,25 @@ export function BlackjackLobby() {
       setErr(e instanceof Error ? e.message : "Could not create the match.");
     } finally {
       setBusy(false);
+      void api<{ me?: { balance: number } | null }>("/api/state").then((s) => s.me && setSession({ balance: s.me.balance / L })).catch(() => {});
+    }
+  }
+
+  async function join(m: Row) {
+    setErr(null);
+    if (!getSession().pid) return void window.dispatchEvent(new Event("solzino:login"));
+    setJoining(m.id);
+    try {
+      const target = { path: "/api/blackjack", body: { action: "join", id: m.id, clientSeed: newClientSeed() } };
+      const pay = getPayBet();
+      if (pay) await pay(m.stake / L, target);
+      else await api("/api/blackjack", { method: "POST", body: { ...target.body, sol: m.stake / L } });
+      void load();
+      setOpen(m.id);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not join the match.");
+    } finally {
+      setJoining(null);
       void api<{ me?: { balance: number } | null }>("/api/state").then((s) => s.me && setSession({ balance: s.me.balance / L })).catch(() => {});
     }
   }
@@ -152,6 +172,13 @@ export function BlackjackLobby() {
               <span className={`bj-status ${m.status}`}>
                 <i />{m.status === "waiting" ? "Waiting…" : m.status === "playing" ? "In Game" : "Finished"}
               </span>
+              {m.status === "waiting" && !m.mine ? (
+                <button type="button" className="bj-join" disabled={joining != null} onClick={() => void join(m)}>
+                  {joining === m.id ? "Joining…" : "Join"}
+                </button>
+              ) : m.mine && m.status === "playing" ? (
+                <button type="button" className="bj-join" onClick={() => setOpen(m.id)}>Play</button>
+              ) : <span className="bj-join-gap" />}
               <button type="button" className="bj-view" aria-label={`View Blackjack #${m.id}`} onClick={() => setOpen(m.id)}>
                 <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M12 5C6.500 5 2.700 9 1.500 12c1.200 3 5 7 10.500 7s9.300-4 10.500-7C21.300 9 17.500 5 12 5zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm0-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" /></svg>
               </button>

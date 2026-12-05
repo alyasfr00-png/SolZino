@@ -580,7 +580,7 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .bj-sort label{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted)}
 .bj-list ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
 .bj-empty{color:var(--muted);padding:26px 4px;text-align:center}
-.bj-row{display:grid;grid-template-columns:64px minmax(140px,1.6fr) 120px 110px 150px 52px;align-items:center;gap:14px;padding:12px 16px 12px 10px;border-radius:18px;border:1px solid rgba(160,130,255,.22);background:linear-gradient(90deg,rgba(60,35,130,.28),rgba(14,8,32,.6))}
+.bj-row{display:grid;grid-template-columns:64px minmax(140px,1.6fr) 120px 110px 150px 110px 52px;align-items:center;gap:14px;padding:12px 16px 12px 10px;border-radius:18px;border:1px solid rgba(160,130,255,.22);background:linear-gradient(90deg,rgba(60,35,130,.28),rgba(14,8,32,.6))}
 .bj-row:hover{border-color:rgba(180,150,255,.5)}
 .bj-rname b{display:block;font-size:17px}.bj-rname small{color:var(--muted)}
 .bj-stake{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border-radius:12px;background:rgba(0,0,0,.4);border:1px solid var(--line);font-weight:700;font-variant-numeric:tabular-nums}
@@ -596,8 +596,8 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
   .bj-hero{grid-template-columns:1fr;padding:16px}.bj-brand h1{font-size:28px}
   .bj-create{flex-direction:column-reverse;align-items:stretch}.bj-avail{text-align:left}
   .bj-sort{margin-left:0}
-  .bj-row{grid-template-columns:48px 1fr auto 44px;grid-template-areas:"ic nm st vw" "ic pl su vw";gap:8px 10px}
-  .bj-rico{grid-area:ic}.bj-rname{grid-area:nm}.bj-stake{grid-area:st;padding:7px 10px}.bj-players{grid-area:pl;justify-content:flex-start}.bj-status{grid-area:su;padding:7px 10px;font-size:13px}.bj-view{grid-area:vw}
+  .bj-row{grid-template-columns:48px 1fr auto 44px;grid-template-areas:"ic nm st vw" "ic pl su jn";gap:8px 10px}
+  .bj-rico{grid-area:ic}.bj-rname{grid-area:nm}.bj-stake{grid-area:st;padding:7px 10px}.bj-players{grid-area:pl;justify-content:flex-start}.bj-status{grid-area:su;padding:7px 10px;font-size:13px}.bj-view{grid-area:vw}.bj-join,.bj-join-gap{grid-area:jn}.bj-join-gap{display:none}
   .bj-rico svg{width:38px;height:38px}
 }
 
@@ -646,7 +646,7 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .bj-deck-3d{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(58deg) rotateZ(-28deg);filter:drop-shadow(0 0 22px rgba(124,92,255,.6))}
 .bj-deck-card{position:absolute;inset:0;border-radius:10px;background:#2a1768;box-shadow:0 0 0 1px rgba(210,195,255,.6);overflow:hidden}
 .bj-deck-n{position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);padding:3px 12px;border-radius:999px;background:rgba(10,5,24,.85);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--ac2)}
-.bj-result{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;text-align:center;padding:16px 34px;border-radius:20px;border:1px solid rgba(190,170,255,.6);background:rgba(8,3,22,.92);box-shadow:0 0 50px rgba(124,92,255,.55);animation:pcDeal .5s ease both;--dx:0px;--dy:20px}
+.bj-result{justify-self:center;margin:6px 0;z-index:3;text-align:center;padding:16px 34px;border-radius:20px;border:1px solid rgba(190,170,255,.6);background:rgba(8,3,22,.92);box-shadow:0 0 50px rgba(124,92,255,.55);animation:pcDeal .5s ease both;--dx:0px;--dy:20px}
 .bj-result b{display:block;font-size:28px;font-weight:900}.bj-result span{color:var(--muted)}
 .bj-result.win{border-color:rgba(63,224,160,.8);box-shadow:0 0 50px rgba(63,224,160,.4)}.bj-result.win b{color:#b8ffd8}
 .bj-result.lose b{color:#ffc1c1}
@@ -668,3 +668,19 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
   .bj-status-pill{font-size:14px;padding:8px 16px}
 }
 @media(prefers-reduced-motion:reduce){.pc{animation:none!important}.pc-in{transition:none}.bj-result{animation:none!important}}
+
+/* ---------- blackjack UX pass ---------- */
+.bj-join{height:48px;padding:0 20px;border-radius:14px;font-weight:800;font-size:16px;color:#fff;background:linear-gradient(180deg,#8f72ff,#5f3de8);border:1px solid rgba(190,170,255,.6);box-shadow:0 4px 18px rgba(95,61,232,.55),inset 0 1px 0 rgba(255,255,255,.35)}
+.bj-join:hover:not(:disabled){box-shadow:0 6px 26px rgba(124,92,255,.85),inset 0 1px 0 rgba(255,255,255,.35)}
+.bj-join-gap{display:block}
+.bj-tag{display:inline-block;margin-bottom:3px;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.08em;background:rgba(255,255,255,.08);color:var(--muted);border:1px solid var(--line)}
+.bj-tag.me{background:linear-gradient(180deg,#8f72ff,#5f3de8);color:#fff;border-color:rgba(190,170,255,.7);box-shadow:0 0 12px rgba(124,92,255,.6)}
+.bj-plate.me{border-color:rgba(190,170,255,.75);background:linear-gradient(90deg,rgba(95,61,232,.45),rgba(14,8,32,.65));box-shadow:0 0 26px rgba(124,92,255,.45)}
+.bj-seat.bottom .bj-plate.me::after{content:"";display:none}
+.bj-total{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:92px;padding:10px 16px;border-radius:20px;border:1px solid rgba(190,170,255,.6);background:linear-gradient(180deg,rgba(95,61,232,.5),rgba(14,8,32,.85));box-shadow:0 0 24px rgba(124,92,255,.45)}
+.bj-total b{font-size:44px;line-height:1;font-weight:900;font-variant-numeric:tabular-nums}
+.bj-total small{margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--ac2)}
+.bj-total.hidden{opacity:.7}.bj-total.hidden b{color:var(--muted)}
+.bj-total.bust{border-color:rgba(255,107,107,.8);background:linear-gradient(180deg,rgba(255,107,107,.3),rgba(14,8,32,.85));box-shadow:0 0 24px rgba(255,107,107,.4)}.bj-total.bust b,.bj-total.bust small{color:#ffc1c1}
+.bj-total.bj{border-color:rgba(245,192,74,.9);box-shadow:0 0 28px rgba(245,192,74,.45)}.bj-total.bj small{color:#f5c04a}
+@media(max-width:820px){.bj-seat{flex-wrap:wrap}.bj-total{min-width:0;padding:6px 14px;flex-direction:row;gap:10px}.bj-total b{font-size:30px}.bj-total small{margin:0}}

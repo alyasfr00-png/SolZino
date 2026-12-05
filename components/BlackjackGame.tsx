@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { newClientSeed, CardsIcon } from "@/components/BlackjackLobby";
 import { Mark } from "@/components/Mark";
 import { Deck, PlayingCard } from "@/components/PlayingCard";
@@ -37,7 +37,26 @@ const HASHED_MS = 1700;
 const OPENING_MS = 3 * DEAL_STEP + DEAL_FLY + 500;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
-function Plate({ p, fallback, stake, status, me, tag, ring }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean; tag?: string; ring?: number | null }) {
+/** The turn timer: one CSS animation per turn, started from the real time left, so the line moves smoothly and matches the seconds shown. */
+function TimerRing({ w, h, deadline, skew, total }: { w: number; h: number; deadline: number; skew: number; total: number }) {
+  // Frozen at mount (the parent re-keys per turn): changing these mid-run would restart the animation.
+  const [t] = useState(() => {
+    const rem = Math.max(0, deadline - (Date.now() + skew));
+    const run = Math.min(rem, total);
+    return { run, wait: rem - run, redAt: Math.max(0, rem - total * 0.25) };
+  });
+  return (
+    <svg className="bj-ring" width={w} height={h} aria-hidden>
+      <rect x="1.5" y="1.5" width={w - 3} height={h - 3} rx={(h - 3) / 2} pathLength={100} strokeDasharray="100"
+        style={{
+          strokeDashoffset: 100 * (1 - t.run / (total || 1)),
+          animation: `bjRing ${t.run}ms linear ${t.wait}ms forwards, bjRingRed 1ms linear ${t.redAt}ms forwards`,
+        }} />
+    </svg>
+  );
+}
+
+function Plate({ p, fallback, stake, status, me, tag, timer }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean; tag?: string; timer?: { deadline: number; skew: number; total: number } | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -49,14 +68,12 @@ function Plate({ p, fallback, stake, status, me, tag, ring }: { p: SeatView | nu
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const on = ring != null && size.w > 0;
+  const on = timer != null && size.w > 0;
+  // One CSS animation per turn, started from the real time left, so the line moves smoothly and matches the seconds shown.
   return (
     <div ref={box} className={`bj-plate${me ? " me" : ""}`}>
       {on && (
-        <svg className={`bj-ring${ring! < 0.25 ? " low" : ""}`} width={size.w} height={size.h} aria-hidden>
-          <rect x="1.5" y="1.5" width={size.w - 3} height={size.h - 3} rx={(size.h - 3) / 2} pathLength={100}
-            strokeDasharray="100" strokeDashoffset={100 * (1 - ring!)} />
-        </svg>
+        <TimerRing key={timer!.deadline} w={size.w} h={size.h} deadline={timer!.deadline} skew={timer!.skew} total={timer!.total} />
       )}
       {p ? <Mark name={p.name} hue={p.hue} size={52} src={p.pfp} /> : <span className="bj-ghost" aria-hidden />}
       <div>
@@ -235,7 +252,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   const turnMs = m?.turnMs ?? 45_000;
   const left = (d: number | null | undefined) => (d && clock ? Math.min(turnMs, Math.max(0, d - (clock + skew))) : null);
   const secs = left(you?.deadline) != null ? Math.ceil(left(you?.deadline)! / 1000) : null;
-  const ringOf = (sv: SeatView | null) => (playing && !dealing && revealed && left(sv?.deadline) != null ? left(sv?.deadline)! / turnMs : null);
+  const ringOf = (sv: SeatView | null) => (playing && !dealing && revealed && sv?.deadline ? { deadline: sv.deadline, skew, total: turnMs } : null);
 
   let pill = "Loading…";
   if (m) {
@@ -281,7 +298,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
         {m && (
           <div className="bj-table">
             <div className="bj-seat top">
-              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} ring={ringOf(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
+              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} timer={ringOf(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
               {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" mine={false} /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
@@ -299,7 +316,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
               <div className="bj-vs" aria-hidden>VS</div>
             )}
             <div className="bj-seat bottom">
-              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} ring={ringOf(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
+              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} timer={ringOf(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
               {you && !dealing ? <Hand seat={you} view={m} faceUp={!watching || over} from="bottom" mine={!watching} /> : (
                 <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}

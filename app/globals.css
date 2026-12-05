@@ -726,5 +726,6 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 @property --p{syntax:"<angle>";inherits:false;initial-value:360deg}
 .bj-plate{position:relative}
 .bj-ring{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;filter:drop-shadow(0 0 5px rgba(155,131,255,.9))}
-.bj-ring rect{fill:none;stroke:#b9a6ff;stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
-.bj-ring.low rect{stroke:#ff6b6b}.bj-ring.low{filter:drop-shadow(0 0 5px rgba(255,107,107,.9))}
+.bj-ring rect{fill:none;stroke:#b9a6ff;stroke-width:3;stroke-linecap:round}
+@keyframes bjRing{to{stroke-dashoffset:100}}
+@keyframes bjRingRed{to{stroke:#ff6b6b}}

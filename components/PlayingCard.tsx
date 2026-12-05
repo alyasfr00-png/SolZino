@@ -8,14 +8,14 @@ const GLYPH = { S: "♠", H: "♥", D: "♦", C: "♣" } as const;
  * The Solzino S mark, drawn as a path centred on the middle of its box so it fits evenly.
  * `ribbon` gives the sharp slanted ends used on card faces; the default is the rounded mark used on card backs.
  */
-export function SolzinoS({ className, stroke, ribbon }: { className?: string; stroke: string; ribbon?: boolean }) {
+export function SolzinoS({ className, stroke }: { className?: string; stroke: string; ribbon?: boolean }) {
   return (
     <svg className={className} viewBox="0 0 100 100" aria-hidden>
-      <g transform={`translate(50 50) skewX(${ribbon ? -20 : -14}) translate(-50 -50)`}>
+      <g transform="translate(50 50) skewX(-20) translate(-50 -50)">
         <path
-          d="M80 24H42Q20 24 20 38Q20 49 42 51L58 53Q80 55 80 67Q80 78 58 78H20"
-          fill="none" stroke={stroke} strokeWidth={ribbon ? 17 : 16}
-          strokeLinecap={ribbon ? "butt" : "round"} strokeLinejoin="round"
+          d="M84 25H36L24 41L72 55L62 76H14"
+          fill="none" stroke={stroke} strokeWidth={14}
+          strokeLinecap="butt" strokeLinejoin="miter" strokeMiterlimit={4}
         />
       </g>
     </svg>

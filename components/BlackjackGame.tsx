@@ -37,12 +37,12 @@ const HASHED_MS = 1700;
 const OPENING_MS = 3 * DEAL_STEP + DEAL_FLY + 500;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
-function Plate({ p, fallback, stake, status, me }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean }) {
+function Plate({ p, fallback, stake, status, me, tag }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean; tag?: string }) {
   return (
     <div className={`bj-plate${me ? " me" : ""}`}>
       {p ? <Mark name={p.name} hue={p.hue} size={52} src={p.pfp} /> : <span className="bj-ghost" aria-hidden />}
       <div>
-        <span className={`bj-tag${me ? " me" : ""}`}>{me ? "YOU" : "OPPONENT"}</span>
+        <span className={`bj-tag${me ? " me" : ""}`}>{tag ?? (me ? "YOU" : "OPPONENT")}</span>
         <b>{p?.name ?? fallback}</b>
         <span className="bj-pstake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{sol(stake)}</span>
         {status && <small>{status}</small>}
@@ -195,10 +195,19 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   }
 
   const mine = m?.mySeat ?? null;
+  const watching = mine == null && m?.status !== "waiting";
   const youSeat: Seat = mine ?? "A";
   const oppSeat: Seat = youSeat === "A" ? "B" : "A";
-  const you = m ? (youSeat === "A" ? m.A : m.B) : null;
-  const opp = m ? (oppSeat === "A" ? m.A : m.B) : null;
+  // A viewer who is not seated sees the creator on top and an empty "You" seat to join; spectators see both players.
+  const you = m ? (mine == null ? (watching ? m.A : null) : youSeat === "A" ? m.A : m.B) : null;
+  const opp = m ? (mine == null ? (watching ? m.B : m.A) : oppSeat === "A" ? m.A : m.B) : null;
+  const nameOf = (s: Seat) => (s === "A" ? m?.A?.name : m?.B?.name) ?? "Player";
+  const bustReason = (r: string | null) => {
+    if (r !== "Opponent busted" || !m?.winner || m.winner === "push") return r;
+    const loser: Seat = m.winner === "A" ? "B" : "A";
+    return mine ? (loser === mine ? "You busted" : "Opponent busted") : `${nameOf(loser)} busted`;
+  };
+  const reasonText = bustReason(m?.reason ?? null);
   const dealing = intro === "mining" || intro === "hashed";
   const revealed = clock >= revealAt;
   const over = m?.status === "settled" && revealed && !dealing;
@@ -210,7 +219,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   if (m) {
     if (m.status === "waiting") pill = "Waiting for opponent…";
     else if (m.status === "cancelled") pill = "Match cancelled";
-    else if (over) pill = m.reason ?? "Match over";
+    else if (over) pill = reasonText ?? "Match over";
     else if (mine && you?.state !== "play") pill = "Waiting for opponent to finish…";
     else if (mine) pill = secs != null ? `Your move · ${secs}s` : "Your move";
     else pill = "Match in progress";
@@ -250,7 +259,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
         {m && (
           <div className="bj-table">
             <div className="bj-seat top">
-              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} me={false} />
+              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
               {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" mine={false} /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
@@ -260,17 +269,16 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
                 <b>{outcome === "win" ? "You win" : outcome === "lose" ? "You lose" : outcome === "push" ? "Push" : `${winnerName ?? "Nobody"} wins`}</b>
                 <span>
                   {outcome === "push" ? (m.reason === "Both players busted" ? "Tie, both busted. Stakes refunded." : "Tie. Both stakes are refunded.") : outcome === "win" ? `+${sol(m.payout ?? 0)} SOL` : outcome === "lose" ? `-${sol(m.stake)} SOL` : `${sol(m.payout ?? 0)} SOL`}
-                  {m.reason && outcome !== "push" ? ` · ${m.reason}` : ""}
+                  {reasonText && outcome !== "push" ? ` · ${reasonText}` : ""}
                 </span>
-                {m.myPayout && <small className="bj-paynote">{payNote(m.myPayout.status, m.myPayout.kind)}</small>}
                 {(m.myTip ?? 0) > 0 && outcome === "push" && <small className="bj-paynote">The voucher part went back to your tip balance.</small>}
               </div>
             ) : (
               <div className="bj-vs" aria-hidden>VS</div>
             )}
             <div className="bj-seat bottom">
-              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} me />
-              {you && !dealing ? <Hand seat={you} view={m} faceUp from="bottom" mine /> : (
+              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
+              {you && !dealing ? <Hand seat={you} view={m} faceUp={!watching || over} from="bottom" mine={!watching} /> : (
                 <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
             </div>

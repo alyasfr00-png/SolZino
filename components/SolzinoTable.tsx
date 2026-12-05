@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { BlackjackLobby } from "@/components/BlackjackLobby";
 import { ChatPanel } from "@/components/ChatPanel";
 import { LogoMark } from "@/components/LogoMark";
 import { FairPanel } from "@/components/FairPanel";
@@ -19,6 +20,18 @@ const HAS_PRIVY = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
 export function SolzinoTable() {
   const table = useServerTable();
   const [sound, setSound] = useState(true);
+  const [tab, setTab] = useState<"jackpot" | "blackjack">("jackpot");
+
+  useEffect(() => {
+    const read = () => setTab(window.location.hash === "#blackjack" ? "blackjack" : "jackpot");
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const go = (next: "jackpot" | "blackjack") => {
+    setTab(next);
+    history.replaceState(null, "", next === "blackjack" ? "#blackjack" : window.location.pathname);
+  };
   const { seatOpen, setSeatOpen } = table;
 
   useEffect(() => {
@@ -74,8 +87,19 @@ export function SolzinoTable() {
       </aside>
       <div className="main">
         <header className="top">
+          <nav className="navtabs" aria-label="Games">
+            <button type="button" className={tab === "jackpot" ? "on" : ""} aria-current={tab === "jackpot" ? "page" : undefined} onClick={() => go("jackpot")}>
+              <svg aria-hidden><use href="#cup" /></svg>Jackpot
+            </button>
+            <button type="button" className={tab === "blackjack" ? "on" : ""} aria-current={tab === "blackjack" ? "page" : undefined} onClick={() => go("blackjack")}>
+              <svg viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M7 3h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm4 4c-2 2.500-4 3.500-4 5.500a2 2 0 0 0 3.500 1.300L10 16h2l-.5-2.200A2 2 0 0 0 15 12.500C15 10.500 13 9.500 11 7z" /></svg>Blackjack
+            </button>
+          </nav>
           {HAS_PRIVY ? <PrivyAccount>{soundButton}</PrivyAccount> : <NoPrivy>{soundButton}</NoPrivy>}
         </header>
+        {tab === "blackjack" ? (
+          <div className="content bj-content"><BlackjackLobby /></div>
+        ) : (
         <div className="content">
           <JackpotStage
             round={table.round}
@@ -95,6 +119,7 @@ export function SolzinoTable() {
           <WinnerRail lastWin={table.lastWin} luckiest={table.luckiest} />
           {table.fair && <FairPanel {...table.fair} />}
         </div>
+        )}
         <SiteFooter />
       </div>
     </div>

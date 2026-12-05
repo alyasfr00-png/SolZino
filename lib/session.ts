@@ -6,6 +6,7 @@ export type ArmedTip = { id: number; lamports: number };
 export type Session = {
   pid: string | null;
   balance: number | null; // game balance in SOL
+  walletSol: number | null; // on-chain wallet balance in SOL
   tipLamports: number;
   notices: Notice[];
   armedTip: ArmedTip | null;
@@ -17,7 +18,7 @@ export type Session = {
   maxWithdraw: number;
 };
 
-let state: Session = { pid: null, balance: null, tipLamports: 0, notices: [], armedTip: null, depositCode: null, house: null, network: "devnet", devCredit: false, minBet: 0.01, maxWithdraw: 5 };
+let state: Session = { pid: null, balance: null, walletSol: null, tipLamports: 0, notices: [], armedTip: null, depositCode: null, house: null, network: "devnet", devCredit: false, minBet: 0.01, maxWithdraw: 5 };
 const subs = new Set<() => void>();
 
 export const getSession = () => state;

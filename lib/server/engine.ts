@@ -44,12 +44,12 @@ export function ensureUser(did: string): UserRow {
 
 const ledgerHas = (kind: string, ref: string) => !!one("SELECT 1 FROM ledger WHERE kind = ? AND ref = ?", kind, ref);
 
-function credit(did: string, kind: string, lamports: number, ref: string) {
+export function credit(did: string, kind: string, lamports: number, ref: string) {
   run("INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)", did, kind, lamports, ref, now());
   run("UPDATE users SET balance = balance + ? WHERE did = ?", lamports, did);
 }
 
-function debit(did: string, kind: string, lamports: number, ref: string) {
+export function debit(did: string, kind: string, lamports: number, ref: string) {
   const res = run("UPDATE users SET balance = balance - ? WHERE did = ? AND balance >= ?", lamports, did, lamports);
   if (Number(res.changes) !== 1) throw new ApiError("Not enough game balance. Add funds first.");
   run("INSERT INTO ledger(did, kind, lamports, ref, at) VALUES(?,?,?,?,?)", did, kind, -lamports, ref, now());

@@ -721,3 +721,9 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .pc-pip,.pc-court{position:relative;z-index:1}
 .pc-court{background:none!important;border-color:transparent!important}
 .bj-total.reveal{animation:totalIn .35s ease both}@keyframes totalIn{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+
+/* ---------- blackjack: turn timer ring ---------- */
+@property --p{syntax:"<angle>";inherits:false;initial-value:360deg}
+.bj-plate{position:relative}
+.bj-plate.turn::before{content:"";position:absolute;inset:-4px;border-radius:999px;padding:4px;pointer-events:none;background:conic-gradient(from 0deg,#9b83ff var(--p),rgba(160,130,255,.14) 0);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);filter:drop-shadow(0 0 8px rgba(124,92,255,.8));transition:--p .5s linear}
+.bj-plate.turn.low::before{background:conic-gradient(from 0deg,#ff6b6b var(--p),rgba(255,107,107,.15) 0);filter:drop-shadow(0 0 8px rgba(255,107,107,.8))}

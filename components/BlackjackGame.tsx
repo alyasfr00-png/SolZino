@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { newClientSeed, CardsIcon } from "@/components/BlackjackLobby";
 import { Mark } from "@/components/Mark";
 import { Deck, PlayingCard } from "@/components/PlayingCard";
@@ -12,11 +12,11 @@ import { blockHashed, bjBust, bjHit, bjLose, bjStand, bjWin, cardDeal, cardFlip,
 
 type SeatView = {
   pid: string; name: string; hue: number; pfp: string | null; state: "play" | "stand" | "bust" | null;
-  cardCount: number; cards: Card[] | null; total: number | null; soft: boolean; natural: boolean; deadline: number | null;
+  cardCount: number; upCard: Card | null; cards: Card[] | null; total: number | null; soft: boolean; natural: boolean; deadline: number | null;
 };
 type MatchView = {
   id: number; status: "waiting" | "playing" | "settled" | "cancelled"; stake: number; seedHash: string; feeBps: number;
-  startedAt: number | null; mySeat: Seat | null; A: SeatView | null; B: SeatView | null; cardsDealt: number;
+  startedAt: number | null; mySeat: Seat | null; turn: Seat | null; turnMs?: number; A: SeatView | null; B: SeatView | null; cardsDealt: number;
   winner: "A" | "B" | "push" | null; reason: string | null; fee: number | null; payout: number | null;
   proof: (BlackjackProof & { reason: string | null }) | null; now: number;
   myPayout?: { kind: string; status: string; lamports: number } | null; myTip?: number;
@@ -37,9 +37,9 @@ const HASHED_MS = 1700;
 const OPENING_MS = 3 * DEAL_STEP + DEAL_FLY + 500;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
-function Plate({ p, fallback, stake, status, me, tag }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean; tag?: string }) {
+function Plate({ p, fallback, stake, status, me, tag, ring }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean; tag?: string; ring?: number | null }) {
   return (
-    <div className={`bj-plate${me ? " me" : ""}`}>
+    <div className={`bj-plate${me ? " me" : ""}${ring != null ? " turn" : ""}${ring != null && ring < 0.25 ? " low" : ""}`} style={ring != null ? ({ "--p": `${Math.round(ring * 360)}deg` } as CSSProperties) : undefined}>
       {p ? <Mark name={p.name} hue={p.hue} size={52} src={p.pfp} /> : <span className="bj-ghost" aria-hidden />}
       <div>
         <span className={`bj-tag${me ? " me" : ""}`}>{tag ?? (me ? "YOU" : "OPPONENT")}</span>
@@ -81,7 +81,8 @@ function Hand({ seat, view, faceUp, from, mine }: { seat: SeatView | null; view:
           const isA = seat === view.A;
           // Opening deal goes A, B, A, B; later hits fly in at once.
           const delay = i < 2 ? 250 + (isA ? i * 2 : i * 2 + 1) * DEAL_STEP : 0;
-          return <RevealCard key={i} card={cards?.[i] ?? null} faceUp={faceUp} delay={delay} from={from} onLand={onLand} />;
+          const up = !cards && i === 0 && !!seat?.upCard; // opponent's face-up card
+          return <RevealCard key={i} card={cards?.[i] ?? (up ? seat!.upCard : null)} faceUp={faceUp || up} delay={delay} from={from} onLand={onLand} />;
         })}
       </div>
       {mine ? (
@@ -212,15 +213,18 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   const revealed = clock >= revealAt;
   const over = m?.status === "settled" && revealed && !dealing;
   const playing = m?.status === "playing";
-  const myTurn = playing && !dealing && revealed && you?.state === "play" && mine != null;
-  const secs = you?.deadline && clock ? Math.max(0, Math.ceil((you.deadline - (clock + skew)) / 1000)) : null;
+  const myTurn = playing && !dealing && revealed && m?.turn === mine && you?.state === "play" && mine != null;
+  const turnMs = m?.turnMs ?? 45_000;
+  const left = (d: number | null | undefined) => (d && clock ? Math.min(turnMs, Math.max(0, d - (clock + skew))) : null);
+  const secs = left(you?.deadline) != null ? Math.ceil(left(you?.deadline)! / 1000) : null;
+  const ringOf = (sv: SeatView | null) => (playing && !dealing && revealed && left(sv?.deadline) != null ? left(sv?.deadline)! / turnMs : null);
 
   let pill = "Loading…";
   if (m) {
     if (m.status === "waiting") pill = "Waiting for opponent…";
     else if (m.status === "cancelled") pill = "Match cancelled";
     else if (over) pill = reasonText ?? "Match over";
-    else if (mine && you?.state !== "play") pill = "Waiting for opponent to finish…";
+    else if (mine && !myTurn) pill = dealing || !revealed ? "Dealing…" : "Opponent's turn";
     else if (mine) pill = secs != null ? `Your move · ${secs}s` : "Your move";
     else pill = "Match in progress";
   }
@@ -259,7 +263,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
         {m && (
           <div className="bj-table">
             <div className="bj-seat top">
-              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
+              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} ring={ringOf(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
               {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" mine={false} /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
@@ -277,7 +281,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
               <div className="bj-vs" aria-hidden>VS</div>
             )}
             <div className="bj-seat bottom">
-              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
+              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} ring={ringOf(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
               {you && !dealing ? <Hand seat={you} view={m} faceUp={!watching || over} from="bottom" mine={!watching} /> : (
                 <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}

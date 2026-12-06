@@ -743,6 +743,18 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     });
   } catch { /* the blackjack table does not exist until the first match */ }
 
+  // Coinflip: net result of each settled flip for this player.
+  let cfHistory: { at: number; d: number }[] = [];
+  try {
+    cfHistory = all<{ a_pid: string; stake: number; winner: string | null; payout: number | null; at: number | null }>(
+      `SELECT a_pid, stake, winner, payout, settled_at AS at FROM cf_matches
+       WHERE status = 'settled' AND (a_pid = ? OR b_pid = ?) ORDER BY settled_at ASC, id ASC`, pid, pid,
+    ).map((m) => {
+      const seat = m.a_pid === pid ? "A" : "B";
+      return { at: m.at ?? 0, d: m.winner === seat ? (m.payout ?? 0) - m.stake : -m.stake };
+    });
+  } catch { /* the coinflip table does not exist until the first flip */ }
+
   return {
     pid, name: user?.name ?? seen!.name, hue: user?.hue ?? seen!.hue, bot: pid.startsWith("bot_"), self,
     wagered: played.wagered, won: wins.won, pnl: wins.won - played.wagered, rounds: played.rounds, wins: wins.wins,
@@ -752,6 +764,7 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     pfp: user?.pfp ?? pfpFor(pid),
     history,
     bjHistory,
+    cfHistory,
   };
 }
 
@@ -889,7 +902,7 @@ export type TxItem = {
   id: string;
   kind: "bet" | "win" | "refund" | "deposit" | "cashout" | "tip_in" | "credit";
   /** Which game the movement belongs to; null for deposits, cash-outs and tips. */
-  game: "jackpot" | "blackjack" | null;
+  game: "jackpot" | "blackjack" | "coinflip" | null;
   label: string;
   lamports: number; // signed: negative = money out of the player
   at: number;
@@ -989,6 +1002,39 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
     if (matchId != null) label += ` #${matchId}`;
     items.push({ id: `l${l.id}`, game: "blackjack", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null });
   }
+
+  // Coinflip: stake paid, winnings or refund received, voucher stake returned.
+  try {
+    for (const l of all<{ id: number; kind: string; lamports: number; ref: string; at: number }>(
+      `SELECT id, kind, lamports, ref, at FROM ledger
+       WHERE did = ? AND kind IN ('cf_pay','cf_stake','cf_payout','cf_credit','cf_tip_refund','tip_wager')
+       ORDER BY id DESC LIMIT ?`, did, cap,
+    )) {
+      let matchId: number | null = null;
+      let label = "";
+      let kind: TxItem["kind"] = "bet";
+      let sig: string | null = null;
+      if (l.kind === "cf_pay") { label = "Coinflip stake"; sig = l.ref.length > 32 ? l.ref : null; }
+      else if (l.kind === "cf_stake") { label = "Coinflip stake"; }
+      else if (l.kind === "tip_wager") {
+        if (!l.ref.startsWith("cftw-")) continue;
+        label = "Coinflip stake (voucher)";
+      } else if (l.kind === "cf_tip_refund") {
+        const m = /^cfr(\d+)/.exec(l.ref);
+        matchId = m ? Number(m[1]) : null;
+        label = "Coinflip stake returned to vouchers"; kind = "refund";
+      } else {
+        const pid = /^cfp(\d+)/.exec(l.ref);
+        const pay = pid ? one<{ match_id: number; kind: string; sig: string | null }>("SELECT match_id, kind, sig FROM cf_payouts WHERE id = ?", Number(pid[1])) : undefined;
+        matchId = pay?.match_id ?? null;
+        sig = l.kind === "cf_payout" ? pay?.sig ?? null : null;
+        kind = pay?.kind === "refund" ? "refund" : "win";
+        label = kind === "refund" ? "Coinflip refund" : "Coinflip win";
+      }
+      if (matchId != null) label += ` #${matchId}`;
+      items.push({ id: `l${l.id}`, game: "coinflip", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null });
+    }
+  } catch { /* the ledger is always there; nothing special to do */ }
 
   for (const w of all<{ id: number; lamports: number; status: string; sig: string | null; at: number }>(
     "SELECT id, lamports, status, sig, at FROM withdrawals WHERE did = ? ORDER BY id DESC LIMIT ?", did, cap,

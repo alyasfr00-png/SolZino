@@ -11,7 +11,7 @@ type Card = {
   wager: number; payout: number; pot: number; chance: number;
 };
 type Item = {
-  id: string; kind: string; game: "jackpot" | "blackjack" | null; label: string; lamports: number; at: number;
+  id: string; kind: string; game: "jackpot" | "blackjack" | "coinflip" | null; label: string; lamports: number; at: number;
   status: "done" | "pending" | "failed"; sig: string | null; round: number | null; card: Card | null;
 };
 
@@ -21,7 +21,7 @@ export function TransactionList() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [card, setCard] = useState<Card | null>(null);
-  const [tab, setTab] = useState<"all" | "jackpot" | "blackjack">("all");
+  const [tab, setTab] = useState<"all" | "jackpot" | "blackjack" | "coinflip">("all");
 
   useEffect(() => {
     let stop = false;
@@ -40,7 +40,7 @@ export function TransactionList() {
       {!err && items == null && <p className="small">Loading...</p>}
       {items && items.length > 0 && (
         <div role="tablist" aria-label="Game" style={{ display: "flex", gap: 6, margin: "4px 0 2px" }}>
-          {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"]] as const).map(([id, label]) => (
+          {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"]] as const).map(([id, label]) => (
             <button
               key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
               style={{ padding: "4px 12px", borderRadius: 999, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",

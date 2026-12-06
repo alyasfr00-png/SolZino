@@ -10,7 +10,8 @@ type Toast = { key: number; id: number; name: string; stake: number };
 const L = 1_000_000_000;
 
 /** Tells the creator, on any tab, the moment an opponent takes a seat in one of their waiting matches. */
-export function BlackjackToasts({ onOpen }: { onOpen: (id: number) => void }) {
+export function BlackjackToasts({ onOpen, game = "blackjack" }: { onOpen: (id: number) => void; game?: "blackjack" | "coinflip" }) {
+  const title = game === "coinflip" ? "Coinflip" : "Blackjack";
   const { pid } = useSession();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seen = useRef<Map<number, string> | null>(null);
@@ -21,7 +22,7 @@ export function BlackjackToasts({ onOpen }: { onOpen: (id: number) => void }) {
     let stop = false;
     const poll = async () => {
       try {
-        const { matches } = await api<{ matches: Row[] }>("/api/blackjack");
+        const { matches } = await api<{ matches: Row[] }>(`/api/${game}`);
         if (stop) return;
         const prev = seen.current;
         const next = new Map(matches.map((m) => [m.id, m.status] as const));
@@ -41,11 +42,11 @@ export function BlackjackToasts({ onOpen }: { onOpen: (id: number) => void }) {
     void poll();
     const id = window.setInterval(poll, 2500);
     return () => { stop = true; window.clearInterval(id); };
-  }, [pid]);
+  }, [pid, game]);
 
   if (toasts.length === 0) return null;
   return (
-    <div className="bj-toasts" role="region" aria-label="Blackjack notifications">
+    <div className="bj-toasts" role="region" aria-label={`${title} notifications`}>
       {toasts.map((t) => (
         <div key={t.key} className="bj-toast" role="status">
           <span className="t-ico" aria-hidden>
@@ -53,7 +54,7 @@ export function BlackjackToasts({ onOpen }: { onOpen: (id: number) => void }) {
           </span>
           <div className="t-body">
             <b>{t.name} joined your lobby</b>
-            <small>Blackjack #{t.id} · {t.stake / L} SOL each</small>
+            <small>{title} #{t.id} · {t.stake / L} SOL each</small>
           </div>
           <button type="button" className="t-go" onClick={() => { setToasts((c) => c.filter((x) => x.key !== t.key)); onOpen(t.id); }}>Play</button>
           <button type="button" className="t-x" aria-label="Dismiss" onClick={() => setToasts((c) => c.filter((x) => x.key !== t.key))}>×</button>

@@ -48,7 +48,7 @@ export function ProfileView({
   const wagered = stats.wagered / L;
   const pnl = stats.pnl / L;
   const up = pnl >= 0;
-  const [chartGame, setChartGame] = useState<"jackpot" | "blackjack">("jackpot");
+  const [chartGame, setChartGame] = useState<"jackpot" | "blackjack" | "coinflip">("jackpot");
   const [pfp, setPfp] = useState<string | null>(stats.pfp);
   const [photoErr, setPhotoErr] = useState<string | null>(null);
   const [tipOpen, setTipOpen] = useState(false);
@@ -144,7 +144,7 @@ export function ProfileView({
         </div>
 
         <div role="tablist" aria-label="Chart game" style={{ display: "flex", gap: 6, margin: "0 0 8px" }}>
-          {([["jackpot", "Jackpot"], ["blackjack", "Blackjack"]] as const).map(([id, label]) => (
+          {([["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"]] as const).map(([id, label]) => (
             <button
               key={id} type="button" role="tab" aria-selected={chartGame === id} onClick={() => setChartGame(id)}
               style={{ padding: "4px 14px", borderRadius: 999, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",
@@ -152,7 +152,7 @@ export function ProfileView({
             >{label}</button>
           ))}
         </div>
-        <ProfitChart history={(chartGame === "blackjack" ? stats.bjHistory : stats.history) ?? []} />
+        <ProfitChart history={(chartGame === "blackjack" ? stats.bjHistory : chartGame === "coinflip" ? stats.cfHistory : stats.history) ?? []} />
 
         {stats.self && ownTip > 0 && (
           <p className="pf-tip-note">

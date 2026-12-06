@@ -24,6 +24,7 @@ export type ProfileStats = {
   history: { at: number; d: number }[];
   /** Same for settled Blackjack matches */
   bjHistory?: { at: number; d: number }[];
+  cfHistory?: { at: number; d: number }[];
 };
 
 export type RoundStatus = "open" | "countdown" | "locked" | "settled" | "void";

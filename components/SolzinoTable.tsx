@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { BlackjackToasts } from "@/components/BlackjackToasts";
 import { BlackjackLobby } from "@/components/BlackjackLobby";
+import { CoinChip } from "@/components/Coin";
+import { CoinflipLobby } from "@/components/CoinflipLobby";
 import { ChatPanel } from "@/components/ChatPanel";
 import { LogoMark } from "@/components/LogoMark";
 import { FairPanel } from "@/components/FairPanel";
@@ -16,23 +18,25 @@ import { WinnerRail } from "@/components/WinnerRail";
 import { useServerTable } from "@/hooks/useServerTable";
 import { setSoundEnabled, tick, unlockAudio } from "@/lib/sound";
 
+type Tab = "jackpot" | "blackjack" | "coinflip";
 const HAS_PRIVY = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
 
 export function SolzinoTable() {
   const table = useServerTable();
   const [sound, setSound] = useState(true);
   const [bjOpen, setBjOpen] = useState<{ id: number | null; key: number }>({ id: null, key: 0 });
-  const [tab, setTab] = useState<"jackpot" | "blackjack">("jackpot");
+  const [cfOpen, setCfOpen] = useState<{ id: number | null; key: number }>({ id: null, key: 0 });
+  const [tab, setTab] = useState<Tab>("jackpot");
 
   useEffect(() => {
-    const read = () => setTab(window.location.hash === "#blackjack" ? "blackjack" : "jackpot");
+    const read = () => setTab(window.location.hash === "#blackjack" ? "blackjack" : window.location.hash === "#coinflip" ? "coinflip" : "jackpot");
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
-  const go = (next: "jackpot" | "blackjack") => {
+  const go = (next: Tab) => {
     setTab(next);
-    history.replaceState(null, "", next === "blackjack" ? "#blackjack" : window.location.pathname);
+    history.replaceState(null, "", next === "jackpot" ? window.location.pathname : `#${next}`);
   };
   const { seatOpen, setSeatOpen } = table;
 
@@ -96,11 +100,16 @@ export function SolzinoTable() {
             <button type="button" className={tab === "blackjack" ? "on" : ""} aria-current={tab === "blackjack" ? "page" : undefined} onClick={() => go("blackjack")}>
               <svg viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M7 3h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm4 4c-2 2.500-4 3.500-4 5.500a2 2 0 0 0 3.500 1.300L10 16h2l-.5-2.200A2 2 0 0 0 15 12.500C15 10.500 13 9.500 11 7z" /></svg>Blackjack
             </button>
+            <button type="button" className={tab === "coinflip" ? "on" : ""} aria-current={tab === "coinflip" ? "page" : undefined} onClick={() => go("coinflip")}>
+              <CoinChip side="heads" size={20} />Coinflip
+            </button>
           </nav>
           {HAS_PRIVY ? <PrivyAccount>{soundButton}</PrivyAccount> : <NoPrivy>{soundButton}</NoPrivy>}
         </header>
         {tab === "blackjack" ? (
           <div className="content bj-content"><BlackjackLobby key={bjOpen.key} initialOpen={bjOpen.id} /></div>
+        ) : tab === "coinflip" ? (
+          <div className="content bj-content"><CoinflipLobby key={cfOpen.key} initialOpen={cfOpen.id} /></div>
         ) : (
         <div className="content">
           <JackpotStage
@@ -124,6 +133,7 @@ export function SolzinoTable() {
         )}
         <SiteFooter />
         <BlackjackToasts onOpen={(id) => { setBjOpen((cur) => ({ id, key: cur.key + 1 })); go("blackjack"); }} />
+        <BlackjackToasts game="coinflip" onOpen={(id) => { setCfOpen((cur) => ({ id, key: cur.key + 1 })); go("coinflip"); }} />
       </div>
     </div>
     </ProfileProvider>

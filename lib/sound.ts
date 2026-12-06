@@ -274,3 +274,42 @@ export function joinPing() {
   if (ctx?.state === "running") play();
   else if (ctx) void ctx.resume().then(play);
 }
+
+/* ---------- coinflip ---------- */
+
+/** The coin leaves the table: a quick rising ping and an airy whoosh. */
+export function coinToss() {
+  unlockAudio();
+  const play = () => {
+    tone(900, 0.2, 0.07, "sine", { slideTo: 2400 });
+    tone(1800, 0.3, 0.03, "triangle", { slideTo: 3600 });
+    noise(0.5, 0.12, { from: 600, to: 5200, q: 0.7 });
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** One flicker of the spinning coin each time it passes edge-on. `speed` is 0..1 (fast to slow). */
+export function coinSpin(speed: number, air: boolean) {
+  const s = Math.max(0, Math.min(1, speed));
+  const vol = (air ? 0.05 : 0.07) * (0.35 + 0.65 * s);
+  tone(2300 + s * 1400, 0.035, vol, "triangle");
+  noise(0.03, 0.05 * (0.4 + s), { from: 5200, type: "highpass", q: 0.6 });
+}
+
+/** The coin hits the ground. `strength` is 1 for the first hard hit and falls with every bounce. */
+export function coinClink(strength: number) {
+  const k = Math.max(0.1, Math.min(1, strength));
+  tone(180, 0.1, 0.22 * k, "sine", { slideTo: 90 });
+  noise(0.05, 0.3 * k, { from: 2600, q: 1.2 });
+  const partials: [number, number, number][] = [[2637, 0.1, 0.45], [3520, 0.07, 0.36], [5274, 0.045, 0.26], [7040, 0.025, 0.18]];
+  partials.forEach(([f, v, d]) => tone(f * (0.97 + 0.06 * k), d * (0.5 + k * 0.7), v * k, "sine", { attack: 0.002 }));
+}
+
+/** The coin has stopped: one soft metallic ring that fades out. */
+export function coinRing() {
+  tone(3136, 0.9, 0.035, "sine", { attack: 0.004 });
+  tone(4699, 0.6, 0.02, "sine", { attack: 0.004 });
+  later(120, () => tone(3136, 0.5, 0.014, "sine"));
+  noise(0.06, 0.1, { from: 2200, q: 1.5 });
+}

@@ -3,70 +3,70 @@
 import { useEffect, useRef } from "react";
 import { Coin3D } from "@/components/Coin";
 import type { Side } from "@/lib/coinflipFair";
-import { coinFlash, coinHum, coinPulse, coinSpin } from "@/lib/sound";
+import { coinClink, coinCharge, coinPulse, coinRattle, coinSpin, coinToss, coinWhoosh } from "@/lib/sound";
 
 /**
- * One continuous 7.4 second sequence, timed from the moment the flip starts:
- *   0.0s  the coin floats in the centre with a soft purple glow and begins to turn, very slowly
- *   2.6s  "block hashed": a bright purple energy ring appears and the spin builds fast
- *   4.3s  full speed: a white flash, then the coin spins and flips at its quickest
- *   4.7s  it slows down naturally, easing to a stop on the face that won
- *   7.4s  the result is decided: a bright purple pulse
- * Every sound is fired from the same frame that draws the matching moment, so picture and sound can't drift.
+ * The sequence, timed from the moment the flip starts (t = 0):
+ *   0.0s - 2.6s  mining: the coin floats on the table with a soft purple glow
+ *   2.6s - 4.3s  block hashed: an energy ring charges up around the coin, the glow builds
+ *   4.3s         the coin crouches for a beat, then is thrown straight up, spinning fast
+ *   ~5.8s        it comes back down and hits the ground hard
+ *   ~6.0s-7.2s   it bounces back up, still spinning a little less each time, three smaller bounces
+ *   ~7.2s        it settles flat with a quick rattle and lands on the face that won
+ *   7.8s         a bright purple pulse: the result is decided
+ * Every sound is fired from the same frame that draws the matching moment, so picture and sound cannot drift.
  */
 export const MINE_MS = 2600;
-export const HASH_MS = 4300;
-const DECEL_AT = 4700;
-export const SEQ_MS = 7400;
-const PEAK = 1.5; // degrees per ms at full speed (about 4 turns a second)
+export const HASH_MS = 4300; // the throw starts here
+const TOSS_MS = 3500;
+export const SEQ_MS = HASH_MS + TOSS_MS;
 
-/** Spin speed in degrees per ms while it is still building. */
-function omega(t: number) {
-  if (t < MINE_MS) {
-    const x = t / MINE_MS;
-    return 0.02 + 0.1 * x * x;
-  }
-  if (t < HASH_MS) return 0.12 + (PEAK - 0.12) * Math.pow((t - MINE_MS) / (HASH_MS - MINE_MS), 2.2);
-  return PEAK;
-}
-
-type Plan = { pre: Float64Array; at: number; span: number; p: number };
-
-/** Works out the whole spin ahead of time so it ends exactly on heads (0 deg) or tails (180 deg), with no jump in speed. */
-function plan(result: Side): Plan {
-  const pre = new Float64Array(DECEL_AT + 1);
-  let a = 0;
-  for (let t = 1; t <= DECEL_AT; t++) {
-    a += omega(t - 0.5);
-    pre[t] = a;
-  }
-  const r = result === "tails" ? 180 : 0;
-  const target = Math.ceil((a + 1350 - r) / 360) * 360 + r;
-  const span = target - a;
-  const p = Math.min(6, Math.max(1.5, (PEAK * (SEQ_MS - DECEL_AT)) / span));
-  return { pre, at: a, span, p };
-}
-
-function angleAt(b: Plan, t: number) {
-  if (t <= DECEL_AT) {
-    const i = Math.floor(t);
-    return b.pre[i] + (b.pre[Math.min(i + 1, DECEL_AT)] - b.pre[i]) * (t - i);
-  }
-  const x = Math.min(1, (t - DECEL_AT) / (SEQ_MS - DECEL_AT));
-  return b.at + b.span * (1 - Math.pow(1 - x, b.p));
-}
-
-/** Spin speed as 0..1 of full speed. */
-function speedAt(b: Plan, t: number) {
-  if (t < DECEL_AT) return omega(t) / PEAK;
-  const x = Math.min(1, (t - DECEL_AT) / (SEQ_MS - DECEL_AT));
-  return (b.p * b.span / (SEQ_MS - DECEL_AT) * Math.pow(1 - x, b.p - 1)) / PEAK;
-}
+const CROUCH = 250;
+/** Flights after the crouch: [duration ms, peak height in coin sizes]. The first one is the throw. */
+const HOPS: [number, number][] = [[1500, 1.5], [620, 0.42], [340, 0.14], [190, 0.045]];
+const HOP_ENDS = HOPS.reduce<number[]>((acc, [d]) => [...acc, (acc[acc.length - 1] ?? CROUCH) + d], []);
+const SPIN_END = HOP_ENDS[HOP_ENDS.length - 1]; // 2900: the last bounce lands
+const RATTLE = [110, 195, 255]; // little ticks as it settles, after SPIN_END
+const TURNS = 5;
+const POWER = 2.2;
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
-/** The coin on its stage. With `startAt` set (a local timestamp) it plays the sequence; otherwise it rests on `rest`. */
+/** Height above the ground in coin sizes (negative = the crouch). Each flight is a parabola. */
+function lift(u: number) {
+  if (u < 0) return 0;
+  if (u < CROUCH) return -0.07 * Math.sin((Math.PI * u) / CROUCH);
+  let start = CROUCH;
+  for (const [d, h] of HOPS) {
+    if (u < start + d) {
+      const x = (u - start) / d;
+      return 4 * h * x * (1 - x);
+    }
+    start += d;
+  }
+  return 0;
+}
+
+/** Spins fastest in the air, slows with every bounce, and ends exactly on heads (0) or tails (180). */
+function angle(u: number, result: Side) {
+  const total = TURNS * 360 + (result === "tails" ? 180 : 0);
+  if (u <= CROUCH) return 0;
+  if (u < SPIN_END) return total * (1 - Math.pow(1 - (u - CROUCH) / (SPIN_END - CROUCH), POWER));
+  const w = u - SPIN_END;
+  return total + 9 * Math.sin(w * 0.034) * Math.exp(-w / 190);
+}
+
+/** Spin speed as 0..1 of the throw's speed. */
+function speed(u: number) {
+  if (u <= CROUCH || u >= SPIN_END) return 0;
+  return Math.pow(1 - (u - CROUCH) / (SPIN_END - CROUCH), POWER - 1);
+}
+
+type Fx = { lift: number; deg: number; speed: number; charge: number; ring: number; flash: number; boost: number; squash: number; u: number };
+
+/** The coin on its table. With `startAt` set (a local timestamp) it plays the sequence; otherwise it rests on `rest`. */
 export function CoinStage({ size, result, startAt, rest, onDone }: { size: number; result: Side | null; startAt: number | null; rest: Side; onDone?: () => void }) {
+  const floater = useRef<HTMLDivElement>(null);
   const coin = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const glow = useRef<HTMLDivElement>(null);
@@ -78,37 +78,42 @@ export function CoinStage({ size, result, startAt, rest, onDone }: { size: numbe
   useEffect(() => { done.current = onDone; });
 
   useEffect(() => {
-    const draw = (deg: number, o: { speed: number; ring: number; flash: number; lift: number; boost: number; t: number }) => {
-      const sp = o.speed;
+    const draw = (f: Fx) => {
+      const sp = f.speed;
       if (coin.current) {
-        const tiltY = 11 * Math.sin(o.t / 260) * sp;
-        const tiltZ = 4 * Math.sin(o.t / 410 + 1) * sp;
-        coin.current.style.transform = `rotateX(${deg}deg) rotateY(${tiltY}deg) rotateZ(${tiltZ}deg)`;
+        const tiltY = 10 * Math.sin(f.u / 240) * sp + 5 * Math.sin(f.u / 90) * Math.exp(-Math.max(0, f.u - SPIN_END) / 160) * (f.u > SPIN_END ? 1 : 0);
+        const tiltZ = 5 * Math.sin(f.u / 380 + 1) * sp;
+        coin.current.style.transform = `rotateX(${f.deg}deg) rotateY(${tiltY}deg) rotateZ(${tiltZ}deg)`;
       }
-      if (box.current) box.current.style.transform = `translateY(${-o.lift * size}px) scale(${1 + 0.06 * sp + 0.1 * o.flash})`;
+      if (box.current) {
+        box.current.style.transform = `translateY(${-f.lift * size}px) scale(${1 + 0.1 * f.flash + 0.03 * f.charge + 0.06 * f.boost}, ${f.squash + 0.1 * f.flash + 0.03 * f.charge})`;
+      }
       if (glow.current) {
-        glow.current.style.opacity = String(clamp(0.4 + 0.1 * Math.sin(o.t / 500) + 0.5 * Math.pow(sp, 0.7) + o.boost));
-        glow.current.style.transform = `scale(${1 + 0.25 * sp + 0.4 * o.boost})`;
+        glow.current.style.opacity = String(clamp(0.38 + 0.08 * Math.sin(f.u / 500) + 0.3 * f.charge + 0.3 * sp + f.boost));
+        glow.current.style.transform = `scale(${1 + 0.2 * f.charge + 0.2 * sp + 0.5 * f.boost})`;
       }
       if (ring.current) {
-        ring.current.style.opacity = String(o.ring);
-        ring.current.style.transform = `scale(${0.9 + 0.2 * o.ring + 0.1 * sp})`;
+        ring.current.style.opacity = String(f.ring);
+        ring.current.style.transform = `translateY(${-f.lift * size}px) scale(${0.85 + 0.25 * f.ring})`;
       }
-      if (flash.current) flash.current.style.opacity = String(o.flash);
+      if (flash.current) flash.current.style.opacity = String(f.flash);
       if (shadow.current) {
-        shadow.current.style.opacity = String(0.35 - 0.15 * clamp(o.lift * 6));
-        shadow.current.style.transform = `translateX(-50%) scale(${1 - o.lift * 1.5})`;
+        const k = clamp(1 - Math.max(0, f.lift) / 1.9);
+        shadow.current.style.opacity = String(0.7 * k);
+        shadow.current.style.transform = `translateX(-50%) scale(${0.35 + 0.65 * k})`;
       }
     };
+    const idle = (on: boolean) => floater.current?.classList.toggle("idle", on);
     const restDeg = rest === "tails" ? 180 : 0;
+    const still: Fx = { lift: 0, deg: restDeg, speed: 0, charge: 0, ring: 0, flash: 0, boost: 0, squash: 1, u: 0 };
     if (startAt == null || !result) {
-      draw(restDeg, { speed: 0, ring: 0, flash: 0, lift: 0, boost: 0, t: 0 });
+      idle(true);
+      draw(still);
       return;
     }
-    const b = plan(result);
     let raf = 0;
     let last = Math.max(-1, Date.now() - startAt - 50);
-    let lastEdge = Math.floor((angleAt(b, Math.max(0, last)) + 90) / 180);
+    let lastEdge = Math.floor((angle(Math.max(0, last - HASH_MS), result) + 90) / 180);
     let lastTick = 0;
     let lastHum = 0;
     let finished = false;
@@ -118,31 +123,39 @@ export function CoinStage({ size, result, startAt, rest, onDone }: { size: numbe
       void el.offsetWidth;
       el.classList.add("go");
     };
+    const crossed = (t: number, at: number) => last < at && t >= at;
     const frame = () => {
       const t = Date.now() - startAt;
       if (t >= 0) {
         const tt = Math.min(t, SEQ_MS);
-        const a = angleAt(b, tt);
-        const sp = clamp(speedAt(b, tt));
-        const ringIn = tt < MINE_MS ? 0 : clamp((tt - MINE_MS) / 700);
-        const ringOut = tt < DECEL_AT ? 1 : clamp(sp * 1.6);
-        const f = Math.exp(-Math.pow((tt - (HASH_MS + 120)) / 110, 2));
-        const lift = tt > HASH_MS ? 0.1 * Math.sin(Math.PI * clamp((tt - HASH_MS) / (SEQ_MS - HASH_MS))) : 0;
-        const boost = t >= SEQ_MS ? 0.5 : 0;
-        draw(a, { speed: sp, ring: ringIn * ringOut, flash: f * 0.95, lift, boost, t: tt });
+        const u = tt - HASH_MS; // time since the throw began
+        const charge = clamp((tt - MINE_MS) / (HASH_MS - MINE_MS));
+        const air = u > CROUCH && u < SPIN_END;
+        const sinceHit = HOP_ENDS.map((e) => u - e).find((d) => d >= 0 && d < 110);
+        const squash = sinceHit != null ? 1 - 0.07 * (1 - sinceHit / 110) : 1;
+        const launchFlash = Math.exp(-Math.pow((u - (CROUCH + 40)) / 90, 2));
+        const ringNow = u < CROUCH ? 0.95 * charge : clamp(1 - (u - CROUCH) / 2100) * 0.95;
+        const settle = u > SPIN_END ? clamp(1 - (u - SPIN_END) / (TOSS_MS - SPIN_END)) : 0;
+        const a = u < 0 ? 0 : angle(u, result);
+        draw({
+          lift: lift(u), deg: a, speed: speed(u), charge, ring: tt < MINE_MS ? 0 : ringNow, flash: launchFlash * 0.9,
+          boost: t >= SEQ_MS ? 0.5 : u > SPIN_END ? 0.12 * settle : 0, squash, u,
+        });
+        idle(u < 0);
 
-        if (last < HASH_MS + 40 && t >= HASH_MS + 40) coinFlash();
-        if (t - lastHum >= 110 && t > 900 && t < SEQ_MS) { coinHum(sp); lastHum = t; }
+        // Sounds, from the same frame that draws them.
+        if (t > MINE_MS && t < HASH_MS && t - lastHum >= 120) { coinCharge(charge); lastHum = t; }
+        if (crossed(t, HASH_MS + CROUCH)) coinToss();
+        if (air && u < HOP_ENDS[0] && t - lastHum >= 110) { coinWhoosh(1 - (u - CROUCH) / (HOP_ENDS[0] - CROUCH)); lastHum = t; }
+        HOP_ENDS.forEach((e, i) => { if (crossed(t, HASH_MS + e)) coinClink(1 / (1 + i * 1.25)); });
+        RATTLE.forEach((r, i) => { if (crossed(t, HASH_MS + SPIN_END + r)) coinRattle(1 - i * 0.28); });
         const edge = Math.floor((a + 90) / 180);
-        if (edge > lastEdge && t > 1200 && t < SEQ_MS) {
-          const gap = 45 + (1 - sp) * 60;
-          if (t - lastTick >= gap) { coinSpin(sp, true); lastTick = t; }
+        if (edge > lastEdge && u > CROUCH && u < SPIN_END) {
+          const sp = speed(u);
+          if (t - lastTick >= 45 + (1 - sp) * 70) { coinSpin(sp, lift(u) > 0.02); lastTick = t; }
         }
         lastEdge = edge;
-        if (last < SEQ_MS && t >= SEQ_MS) {
-          coinPulse();
-          burst(pulse.current);
-        }
+        if (crossed(t, SEQ_MS)) { coinPulse(); burst(pulse.current); }
         last = t;
         if (t >= SEQ_MS && !finished) {
           finished = true;
@@ -157,8 +170,11 @@ export function CoinStage({ size, result, startAt, rest, onDone }: { size: numbe
   }, [startAt, result, rest, size]);
 
   return (
-    <div className="cf-stage" style={{ width: size * 1.9, height: size * 1.6 }}>
-      <div className="cf-float" style={{ width: size, height: size }}>
+    <div className="cf-stage" style={{ width: size * 2, height: size * 2.7 }}>
+      <div className="cf-ground" style={{ bottom: size * 0.2 }}><i /></div>
+      <div ref={shadow} className="cf-shadow" style={{ width: size * 0.95, height: size * 0.14, bottom: size * 0.2 - size * 0.07 }} />
+      <div className="cf-spot" />
+      <div ref={floater} className="cf-float idle" style={{ width: size, height: size, bottom: size * 0.2 + size * 0.04 }}>
         <div ref={glow} className="cf-glow" />
         <div ref={ring} className="cf-ring"><i /><i /></div>
         <div ref={box} className="cf-spinbox">
@@ -167,7 +183,6 @@ export function CoinStage({ size, result, startAt, rest, onDone }: { size: numbe
         <div ref={flash} className="cf-flash" />
         <i ref={pulse} className="cf-pulse" />
       </div>
-      <div ref={shadow} className="cf-shadow" style={{ width: size * 0.8, height: size * 0.12 }} />
     </div>
   );
 }

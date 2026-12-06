@@ -345,3 +345,24 @@ export function coinPulse() {
   if (ctx?.state === "running") play();
   else if (ctx) void ctx.resume().then(play);
 }
+
+/** The energy ring charging before the throw: a hum that climbs with `charge` (0..1). */
+export function coinCharge(charge: number) {
+  const c = Math.max(0, Math.min(1, charge));
+  tone(90 + c * 380, 0.2, 0.02 + c * 0.04, "sine", { slideTo: 110 + c * 460 });
+  tone(180 + c * 760, 0.16, 0.008 + c * 0.02, "triangle");
+  if (c > 0.6) noise(0.06, 0.03 * c, { from: 3000 + c * 3000, type: "highpass", q: 0.6 });
+}
+
+/** Air rushing past the coin on the way up and down. `lift` is 1 at the throw and fades as it slows. */
+export function coinWhoosh(strength: number) {
+  const s = Math.max(0, Math.min(1, strength));
+  noise(0.14, 0.05 + 0.06 * s, { from: 700 + s * 1500, to: 2400 + s * 2600, q: 0.8 });
+}
+
+/** The coin rattling flat on the table: a tiny bright tick. `k` is 1 for the first tick and fades. */
+export function coinRattle(k: number) {
+  const s = Math.max(0.1, Math.min(1, k));
+  tone(3300 + s * 600, 0.07 * (0.5 + s), 0.05 * s, "sine", { attack: 0.002 });
+  noise(0.025, 0.12 * s, { from: 3600, q: 1.5 });
+}

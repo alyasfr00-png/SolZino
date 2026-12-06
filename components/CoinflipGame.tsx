@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newClientSeed } from "@/components/BlackjackLobby";
 import { CoinChip } from "@/components/Coin";
-import { CoinStage, TOSS_MS } from "@/components/CoinStage";
+import { CoinStage, HASH_MS, MINE_MS, SEQ_MS } from "@/components/CoinStage";
 import { Mark } from "@/components/Mark";
 import { api } from "@/lib/api-client";
 import { payCoinflip } from "@/lib/cf-pay";
@@ -21,11 +21,8 @@ type MatchView = {
 };
 
 const L = 1_000_000_000;
-// These three add up to the server's REVEAL_MS (8000), which is when payouts are released.
-const MINE_MS = 2600;
-const HASHED_MS = 1700;
-const PAUSE_MS = 600;
-const TOSS_AT = MINE_MS + HASHED_MS;
+// The whole show (sequence + a short pause on the result) equals the server's REVEAL_MS (8000), when payouts are released.
+const TOTAL_MS = SEQ_MS + 600;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
 function payNote(status: string, kind: string) {
@@ -68,7 +65,7 @@ export function CoinflipGame({ id, onClose }: { id: number; onClose: () => void 
       const since = v.startedAt != null ? v.now - v.startedAt : Infinity;
       const justStarted = prevStatus.current === "waiting" && v.status === "settled";
       prevStatus.current = v.status;
-      if (!started.current && v.status === "settled" && (justStarted || since < MINE_MS + HASHED_MS + TOSS_MS + PAUSE_MS)) {
+      if (!started.current && v.status === "settled" && (justStarted || since < TOTAL_MS)) {
         started.current = true;
         const el = Math.max(0, Math.min(since, 6000));
         const start = Date.now() - el;
@@ -127,10 +124,9 @@ export function CoinflipGame({ id, onClose }: { id: number; onClose: () => void 
   const settled = m?.status === "settled";
   const el = t0 != null && clock ? clock - t0 : t0 != null ? 0 : null;
   const phase: "mining" | "hashed" | "toss" | "done" =
-    el == null ? "done" : el < MINE_MS ? "mining" : el < TOSS_AT ? "hashed" : el < TOSS_AT + TOSS_MS ? "toss" : "done";
+    el == null ? "done" : el < MINE_MS ? "mining" : el < HASH_MS ? "hashed" : el < SEQ_MS ? "toss" : "done";
   const animating = settled && t0 != null && !landed;
   const over = settled && (t0 == null || landed);
-  const overlay = animating && (phase === "mining" || phase === "hashed");
 
   // Sound for the outcome, a beat after the coin has stopped.
   const sounded = useRef<number | null>(null);
@@ -179,32 +175,30 @@ export function CoinflipGame({ id, onClose }: { id: number; onClose: () => void 
           <div className="cf-table">
             <Player p={m.A} fallback="Creator" stake={m.stake} you={mine === "A"} state={stateOf("A")} />
             <div className="cf-center">
-              <div className={overlay ? "cf-dim" : ""}>
-                <CoinStage
-                  size={coinSize} rest={rest} result={m.result}
-                  startAt={animating && t0 != null ? t0 + TOSS_AT : null}
-                  onDone={onDone}
-                />
-              </div>
+              {animating ? (
+                <div className={`cf-banner ${phase}`} role="status" aria-live="polite">
+                  <div className="bj-block" aria-hidden><i /><i /><i /><i /></div>
+                  <div>
+                    {phase === "mining" ? <><b>Mining block<span className="dots" /></b><small>Locking in the seeds for this flip</small></>
+                      : phase === "hashed" ? <><b>Block hashed</b><small>Commit <code>{m.seedHash.slice(0, 20)}…</code></small></>
+                      : <><b>Flipping…</b><small>Result locked in</small></>}
+                  </div>
+                </div>
+              ) : <div className="cf-banner-gap" />}
+              <CoinStage
+                size={coinSize} rest={rest} result={m.result}
+                startAt={animating && t0 != null ? t0 : null}
+                onDone={onDone}
+              />
               {over && m.result && (
                 <div className={`cf-verdict${outcome ? ` ${outcome}` : ""}`}>
-                  <b>{winner?.name ?? "Player"}</b>
+                  <b>{outcome === "win" ? "You" : outcome === "lose" ? (winner?.name ?? "Player") : (winner?.name ?? "Player")}</b>
                   <span>WON</span>
                   {mine && (
                     <small>
-                      {outcome === "win" ? `+${sol(m.payout ?? 0)} SOL` : `-${sol(m.stake)} SOL`}
+                      {outcome === "win" ? `+${sol(m.payout ?? 0)} SOL` : `You lost ${sol(m.stake)} SOL`}
                       {m.myPayout ? ` · ${payNote(m.myPayout.status, m.myPayout.kind)}` : ""}
                     </small>
-                  )}
-                </div>
-              )}
-              {overlay && (
-                <div className={`bj-intro cf-intro ${phase}`} role="status" aria-live="polite">
-                  <div className="bj-block" aria-hidden><i /><i /><i /><i /></div>
-                  {phase === "mining" ? (
-                    <><b>Mining block<span className="dots" /></b><small>Locking in the seeds for this flip</small><div className="bj-bar"><i /></div></>
-                  ) : (
-                    <><b>Block hashed</b><small>Commit <code>{m.seedHash.slice(0, 20)}…</code></small></>
                   )}
                 </div>
               )}
@@ -227,7 +221,7 @@ export function CoinflipGame({ id, onClose }: { id: number; onClose: () => void 
         {err && <p className="bj-err" role="alert">{err}</p>}
 
         {m && (
-          <details className="bj-fair cf-fair" open={over}>
+          <details className="bj-fair cf-fair">
             <summary>Fairness</summary>
             <dl>
               <dt>Server seed hash (committed before anyone joined)</dt><dd><code>{m.seedHash}</code></dd>

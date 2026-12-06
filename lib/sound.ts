@@ -313,3 +313,35 @@ export function coinRing() {
   later(120, () => tone(3136, 0.5, 0.014, "sine"));
   noise(0.06, 0.1, { from: 2200, q: 1.5 });
 }
+
+/** Low rising hum under the spinning coin. `speed` is 0..1. */
+export function coinHum(speed: number) {
+  const s = Math.max(0, Math.min(1, speed));
+  tone(110 + s * 420, 0.16, 0.012 + s * 0.03, "sine", { slideTo: 120 + s * 520 });
+  if (s > 0.5) tone(220 + s * 840, 0.12, 0.012 * s, "triangle");
+}
+
+/** The bright white flash at the top of the spin: a fast upward sweep and a burst of air. */
+export function coinFlash() {
+  unlockAudio();
+  const play = () => {
+    tone(500, 0.3, 0.09, "sawtooth", { slideTo: 3200 });
+    tone(1000, 0.35, 0.06, "sine", { slideTo: 5200 });
+    noise(0.4, 0.2, { from: 900, to: 9000, type: "highpass", q: 0.6 });
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** The result is decided: a soft thud with a bright purple shimmer on top. */
+export function coinPulse() {
+  unlockAudio();
+  const play = () => {
+    tone(150, 0.3, 0.2, "sine", { slideTo: 60 });
+    noise(0.06, 0.25, { from: 2400, q: 1.2 });
+    [784, 1175, 1568, 2349].forEach((f, i) => later(i * 60, () => tone(f, 0.55 - i * 0.06, 0.05, "sine")));
+    later(60, () => coinRing());
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}

@@ -21,8 +21,8 @@ type MatchView = {
 };
 
 const L = 1_000_000_000;
-// The whole show (sequence + a short pause on the result) equals the server's REVEAL_MS (8000), when payouts are released.
-const TOTAL_MS = SEQ_MS + 600;
+// The whole show (sequence + a short pause on the result) equals the server's REVEAL_MS (8500), when payouts are released.
+const TOTAL_MS = SEQ_MS + 700;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 
 function payNote(status: string, kind: string) {
@@ -35,7 +35,7 @@ function payNote(status: string, kind: string) {
 
 function Player({ p, fallback, stake, you, state }: { p: PlayerView | null; fallback: string; stake: number; you: boolean; state: "win" | "lose" | null }) {
   return (
-    <div className={`cf-player${state ? ` ${state}` : ""}${p ? "" : " empty"}`}>
+    <div data-side={p?.side} className={`cf-player${state ? ` ${state}` : ""}${p ? "" : " empty"}`}>
       <div className="cf-ava">
         {p ? <Mark name={p.name} hue={p.hue} size={92} src={p.pfp} /> : <span className="bj-ghost cf-ghost" aria-hidden />}
         {p && <span className="cf-badge"><CoinChip side={p.side} size={38} /></span>}
@@ -155,7 +155,7 @@ export function CoinflipGame({ id, onClose }: { id: number; onClose: () => void 
     else pill = "Flipping…";
   }
   const rest: Side = over && m?.result ? m.result : "heads";
-  const coinSize = 168;
+  const coinSize = 150;
 
   return (
     <div className="bj-modal" role="dialog" aria-modal="true" aria-label={`Coinflip #${id}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

@@ -37,16 +37,18 @@ export function CoinFace({ side }: { side: Side }) {
           <path d="M84 25H36L24 41L72 55L62 76H14" fill="none" stroke={`url(#${id}-mark)`} strokeWidth="15" strokeLinecap="butt" strokeLinejoin="miter" strokeMiterlimit="4" />
         </g>
       )}
-      <ellipse cx="72" cy="52" rx="40" ry="16" fill="#fff" opacity=".07" transform="rotate(-30 72 52)" />
+      <circle cx="100" cy="100" r="95" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="1.5" />
+      <circle cx="100" cy="100" r="66" fill="none" stroke="#000" strokeOpacity=".35" strokeWidth="3" />
+      <ellipse cx="72" cy="48" rx="46" ry="17" fill="#fff" opacity=".14" transform="rotate(-30 72 52)" />
     </svg>
   );
 }
 
-const EDGE = 9;
+const EDGE = 12;
 
 /** A 3D coin. Rotate it from outside with `transform: rotateX(..)`; the faces and the rim follow. */
 export function Coin3D({ size, innerRef }: { size: number; innerRef?: React.Ref<HTMLDivElement> }) {
-  const t = Math.round(size * 0.075);
+  const t = Math.round(size * 0.1);
   return (
     <div className="cf-coin" style={{ width: size, height: size }} ref={innerRef}>
       {Array.from({ length: EDGE }, (_, i) => (

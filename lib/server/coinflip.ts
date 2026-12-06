@@ -17,7 +17,7 @@ import { credit, debit, ensureUser, isBanned, isMaintenance } from "./engine";
  */
 
 /** Mining beat + block hashed beat + the coin toss, then a short pause on the result. Must match the client. */
-export const REVEAL_MS = 2600 + 1700 + 3100 + 600;
+export const REVEAL_MS = 2600 + 1700 + 3500 + 700;
 const LIST_LIMIT = 30;
 const FINISHED_VISIBLE_MS = 30 * 60_000;
 

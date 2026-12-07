@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { computeOutcome, sha256Hex, type Proof } from "../fair";
 import { HASH_BEAT_MS, LAND_MS, SPIN_MS } from "../game";
-import type { ChatLine, Notice, ProfileStats, PublicBet, ServerState, WinInfo } from "../types";
+import type { ChatLine, ChatPin, Notice, ProfileStats, PublicBet, ServerState, WinInfo } from "../types";
 import { chain } from "./chain";
 import {
   ApiError, DEMO_BOTS, DEV_CREDIT, FEE_BPS, LAMPORTS, MAX_BET, MAX_WITHDRAW, MIN_BET, MIN_WITHDRAW,
@@ -334,11 +334,14 @@ function pfpFor(pid: string | null | undefined) {
 }
 
 /** Set or change the display username. */
+const RESERVED_NAMES = /^(owner|admin|administrator|staff|mod|moderator|support|solzino)$/i;
+
 export function setUsername(did: string, raw: string) {
   const name = raw.trim().replace(/\s+/g, " ");
   if (name.length < 2 || name.length > 20) throw new ApiError("Username must be 2–20 characters.");
   if (!/^[a-zA-Z0-9_ ]+$/.test(name)) throw new ApiError("Username can only use letters, numbers, spaces, and underscores.");
   const user = ensureUser(did);
+  if (RESERVED_NAMES.test(name) && user.name.toLowerCase() !== name.toLowerCase()) throw new ApiError("That username is reserved.");
   const taken = one<{ did: string }>("SELECT did FROM users WHERE lower(name) = lower(?) AND did != ?", name, did);
   if (taken) throw new ApiError("Username is already taken.");
   run("UPDATE users SET name = ?, username_set = 1 WHERE did = ?", name, did);
@@ -804,12 +807,81 @@ export function recentChat(limit = CHAT_LIMIT): ChatLine[] {
     "SELECT id, pid, name, hue, text, at, reply_to, reply_name, reply_text FROM chat ORDER BY id DESC LIMIT ?",
     Math.min(limit, 120),
   );
+  const owner = ownerPid();
   return rows.reverse().map((r) => ({
     id: r.id, pid: r.pid, name: r.name, hue: r.hue, text: r.text, at: r.at,
     replyTo: r.reply_to, replyName: r.reply_name, replyText: r.reply_text,
-    pfp: pfpFor(r.pid),
+    pfp: pfpFor(r.pid), role: r.pid === owner ? ("owner" as const) : null,
   }));
 }
+
+/* ---------- owner and chat moderation ---------- */
+
+/** The owner is the one account that holds the reserved username "Owner". Nobody else can pick that name. */
+export function ownerPid(): string | null {
+  return one<{ pid: string }>("SELECT pid FROM users WHERE lower(name) = 'owner' AND username_set = 1")?.pid ?? null;
+}
+
+export function isOwner(did: string | null | undefined): boolean {
+  if (!did) return false;
+  const u = one<{ pid: string }>("SELECT pid FROM users WHERE did = ?", did);
+  return !!u && u.pid === ownerPid();
+}
+
+export function requireOwner(did: string | null | undefined) {
+  if (!isOwner(did)) throw new ApiError("Only the owner can do that.", 403);
+}
+
+export type ChatMute = { pid: string; name: string; until: number; minsLeft: number; reason: string; at: number };
+export type ChatBan = { pid: string; name: string; reason: string; at: number };
+
+const nameOfPid = (pid: string) => one<{ name: string }>("SELECT name FROM users WHERE pid = ?", pid)?.name ?? pid;
+
+export function listChatMutes(): ChatMute[] {
+  run("DELETE FROM chat_mutes WHERE until <= ?", now());
+  return all<{ pid: string; until: number; reason: string | null; at: number }>("SELECT pid, until, reason, at FROM chat_mutes ORDER BY at DESC")
+    .map((m) => ({ pid: m.pid, name: nameOfPid(m.pid), until: m.until, minsLeft: Math.max(1, Math.ceil((m.until - now()) / 60_000)), reason: m.reason ?? "", at: m.at }));
+}
+
+export function listChatBans(): ChatBan[] {
+  return all<{ pid: string; reason: string | null; at: number }>("SELECT pid, reason, at FROM chat_bans ORDER BY at DESC")
+    .map((b) => ({ pid: b.pid, name: nameOfPid(b.pid), reason: b.reason ?? "", at: b.at }));
+}
+
+function modTarget(pid: string) {
+  const p = String(pid ?? "").trim();
+  if (!p || !one("SELECT 1 FROM users WHERE pid = ?", p)) throw new ApiError("That player does not exist.");
+  if (p === ownerPid()) throw new ApiError("You cannot moderate the owner.");
+  return p;
+}
+
+export function muteChat(pid: string, minutes: number, reason = "") {
+  const p = modTarget(pid);
+  const mins = Math.min(60 * 24 * 30, Math.max(1, Math.floor(Number(minutes) || 10)));
+  run("INSERT OR REPLACE INTO chat_mutes(pid, until, reason, at) VALUES(?,?,?,?)", p, now() + mins * 60_000, reason.slice(0, 120), now());
+}
+export const unmuteChat = (pid: string) => void run("DELETE FROM chat_mutes WHERE pid = ?", String(pid ?? "").trim());
+export function banChat(pid: string, reason = "") {
+  const p = modTarget(pid);
+  run("INSERT OR REPLACE INTO chat_bans(pid, reason, at) VALUES(?,?,?)", p, reason.slice(0, 120), now());
+}
+export const unbanChat = (pid: string) => void run("DELETE FROM chat_bans WHERE pid = ?", String(pid ?? "").trim());
+
+export function getChatPin(): ChatPin | null {
+  const row = one<{ value: string }>("SELECT value FROM settings WHERE key = 'chat_pin'");
+  if (!row) return null;
+  try {
+    const p = JSON.parse(row.value) as ChatPin;
+    return { ...p, role: p.pid === ownerPid() ? "owner" : null };
+  } catch { return null; }
+}
+
+export function pinChat(id: number) {
+  const m = one<{ id: number; pid: string; name: string; text: string; at: number }>("SELECT id, pid, name, text, at FROM chat WHERE id = ?", Math.floor(Number(id)));
+  if (!m) throw new ApiError("That message is gone.");
+  run("INSERT INTO settings(key, value) VALUES('chat_pin', ?) ON CONFLICT(key) DO UPDATE SET value = ?", JSON.stringify(m), JSON.stringify(m));
+}
+export const unpinChat = () => void run("DELETE FROM settings WHERE key = 'chat_pin'");
 
 /** Post a chat message. Optional replyTo is a prior chat row id. */
 export function postChat(did: string, raw: string, replyTo?: number | null): ChatLine {
@@ -818,6 +890,12 @@ export function postChat(did: string, raw: string, replyTo?: number | null): Cha
   if (text.length > CHAT_MAX_LEN) throw new ApiError("Message is too long.", 400);
 
   const user = ensureUser(did);
+  if (one("SELECT 1 FROM chat_bans WHERE pid = ?", user.pid)) throw new ApiError("You have been banned from chat.", 403);
+  const mute = one<{ until: number }>("SELECT until FROM chat_mutes WHERE pid = ?", user.pid);
+  if (mute && mute.until > now()) {
+    const mins = Math.max(1, Math.ceil((mute.until - now()) / 60_000));
+    throw new ApiError(`You are muted for ${mins} more minute${mins === 1 ? "" : "s"}.`, 403);
+  }
   const last = one<{ at: number }>("SELECT at FROM chat WHERE pid = ? ORDER BY id DESC LIMIT 1", user.pid);
   if (last && now() - last.at < CHAT_COOLDOWN_MS) {
     throw new ApiError("Slow down a little.", 429);
@@ -847,7 +925,7 @@ export function postChat(did: string, raw: string, replyTo?: number | null): Cha
   return {
     id, pid: user.pid, name: user.name, hue: user.hue, text, at,
     replyTo: reply_to, replyName: reply_name, replyText: reply_text,
-    pfp: user.pfp,
+    pfp: user.pfp, role: user.pid === ownerPid() ? ("owner" as const) : null,
   };
 }
 
@@ -886,12 +964,14 @@ export async function snapshot(did: string | null): Promise<ServerState> {
         }
       : null,
     proof: lastRow ? proofFor(lastRow) : null,
+    maintenance: isMaintenance(),
+    chatPin: getChatPin(),
     lastWin: lastRow ? winInfo(lastRow) : null,
     luckiest: luckyRow ? winInfo(luckyRow) : null,
     me: me ? {
       pid: me.pid, name: me.name, hue: me.hue, balance: me.balance,
       tipBalance: Number(me.tip_balance ?? 0), playthrough: Number(me.playthrough ?? 0),
-      depositCode: me.deposit_code, wallet: me.wallet ?? null, needsUsername: !me.username_set, pfp: me.pfp ?? null,
+      depositCode: me.deposit_code, wallet: me.wallet ?? null, needsUsername: !me.username_set, pfp: me.pfp ?? null, isOwner: me.pid === ownerPid(),
       notices: noticesFor(me.did),
     } : null,
     chat: recentChat(),

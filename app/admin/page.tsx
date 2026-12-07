@@ -20,6 +20,10 @@ type Stats = {
   maintenance: boolean;
   bans: { pid: string; reason: string; at: number }[];
   payouts: PayoutIssue[];
+  problems: { game: string; label: string; player: string; lamports: number; status: string; error: string | null }[];
+  chatMutes: { pid: string; name: string; minsLeft: number; reason: string }[];
+  chatBans: { pid: string; name: string; reason: string }[];
+  pin: { name: string; text: string } | null;
   houseLamports: number | null;
   houseAddress: string | null;
 };
@@ -32,6 +36,8 @@ export default function AdminPage() {
   const [err, setErr] = useState<string | null>(null);
   const [banPid, setBanPid] = useState("");
   const [banReason, setBanReason] = useState("");
+  const [chatPid, setChatPid] = useState("");
+  const [chatMins, setChatMins] = useState(10);
 
   async function load(k = key) {
     setErr(null);
@@ -81,7 +87,7 @@ export default function AdminPage() {
         <Stat label="Settled rounds" value={String(stats.rounds)} />
         <Stat label="Total volume" value={`${(stats.volume / L).toFixed(3)} SOL`} />
         <Stat label="Maintenance" value={stats.maintenance ? "ON" : "OFF"} />
-        <Stat label="Payout problems" value={String(stats.payouts.length)} />
+        <Stat label="Payout problems" value={String(stats.problems.length)} /><Stat label="Failed payouts" value={String(stats.problems.filter((p) => p.status === "failed").length)} />
         <Stat label="House wallet" value={stats.houseLamports == null ? "unknown" : `${(stats.houseLamports / L).toFixed(4)} SOL`} />
       </div>
 
@@ -109,8 +115,54 @@ export default function AdminPage() {
       </section>
 
       <section style={{ marginBottom: 32 }}>
+        <h2>All games: payouts not delivered</h2>
+        <p style={{ color: "#9a92ba" }}>Jackpot, Blackjack and Coinflip. Failed ones retry on their own every few seconds.</p>
+        {stats.problems.length === 0 ? <p style={{ color: "#9a92ba" }}>Nothing stuck.</p> : (
+          <ul style={{ listStyle: "none", padding: 0 }}>
+            {stats.problems.map((p, i) => (
+              <li key={i} style={{ padding: "8px 0", borderBottom: "1px solid #222", color: p.status === "failed" ? "#ffb4b4" : "#c8c0e0" }}>
+                {p.label} · {p.player} · {(p.lamports / L).toFixed(4)} SOL · <strong>{p.status}</strong>{p.error ? ` · ${p.error}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section style={{ marginBottom: 32 }}>
+        <h2>Chat moderation</h2>
+        <p style={{ color: "#9a92ba" }}>
+          The Owner account can also do this from the chat itself (the ⋯ on each message). Pinned: {stats.pin ? `${stats.pin.name}: ${stats.pin.text}` : "nothing"}
+          {stats.pin && <button type="button" onClick={() => act({ action: "chat-unpin" })} style={{ marginLeft: 10, background: "none", border: 0, color: "#a995ff", cursor: "pointer" }}>Unpin</button>}
+        </p>
+        <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+          <input value={chatPid} onChange={(e) => setChatPid(e.target.value)} placeholder="Player id (pid)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+          <select value={chatMins} onChange={(e) => setChatMins(Number(e.target.value))} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }}>
+            <option value={10}>10 minutes</option><option value={60}>1 hour</option><option value={1440}>24 hours</option><option value={10080}>7 days</option>
+          </select>
+          <button type="button" onClick={() => { void act({ action: "chat-mute", pid: chatPid, minutes: chatMins }); setChatPid(""); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#3a2a5a", color: "#fff", border: 0, fontWeight: 700 }}>Mute</button>
+          <button type="button" onClick={() => { void act({ action: "chat-ban", pid: chatPid }); setChatPid(""); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#5a2a2a", color: "#fff", border: 0, fontWeight: 700 }}>Ban from chat</button>
+        </div>
+        {stats.chatMutes.length === 0 && stats.chatBans.length === 0 ? <p style={{ color: "#9a92ba" }}>Nobody is muted or banned from chat.</p> : (
+          <ul style={{ listStyle: "none", padding: 0 }}>
+            {stats.chatMutes.map((m) => (
+              <li key={`m${m.pid}`} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #222" }}>
+                <span>Muted · {m.name} ({m.pid}) · {m.minsLeft} min left</span>
+                <button type="button" onClick={() => act({ action: "chat-unmute", pid: m.pid })} style={{ background: "none", border: 0, color: "#a995ff", cursor: "pointer" }}>Unmute</button>
+              </li>
+            ))}
+            {stats.chatBans.map((b) => (
+              <li key={`b${b.pid}`} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #222" }}>
+                <span>Chat ban · {b.name} ({b.pid})</span>
+                <button type="button" onClick={() => act({ action: "chat-unban", pid: b.pid })} style={{ background: "none", border: 0, color: "#a995ff", cursor: "pointer" }}>Unban</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section style={{ marginBottom: 32 }}>
         <h2>Maintenance</h2>
-        <p style={{ color: "#9a92ba" }}>When on, nobody can place bets.</p>
+        <p style={{ color: "#9a92ba" }}>When on, betting, joining Blackjack or Coinflip, and tips are paused for everyone, and a banner shows on the site. Games already in progress finish and pay out.</p>
         <button type="button" onClick={() => act({ action: "maintenance", on: !stats.maintenance })} style={{ padding: "10px 18px", borderRadius: 10, background: stats.maintenance ? "#3a1a1a" : "#1a3a2a", color: "#fff", border: "1px solid #444", fontWeight: 700 }}>
           {stats.maintenance ? "Turn off" : "Turn on"}
         </button>

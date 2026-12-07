@@ -234,6 +234,17 @@ export async function cancelMatch(did: string, id: number) {
 
 /* ---------- payouts ---------- */
 
+/** Payouts that are failing or stuck, for the owner and admin pages. */
+export function failedPayouts() {
+  ready();
+  return all<{ id: number; match_id: number; kind: string; lamports: number; status: string; did: string }>(
+    "SELECT id, match_id, kind, lamports, status, did FROM cf_payouts WHERE status = 'failed' ORDER BY id DESC LIMIT 30",
+  ).map((p) => ({
+    game: "coinflip" as const, label: "Coinflip #" + p.match_id, ref: p.match_id, kind: p.kind, lamports: p.lamports, status: p.status,
+    player: one<{ name: string }>("SELECT name FROM users WHERE did = ?", p.did)?.name ?? "unknown",
+  }));
+}
+
 type P = { id: number; match_id: number; seat: CoinSeat; kind: string; did: string; lamports: number; to_addr: string | null; status: string; sig: string | null; sent_at: number | null };
 
 function destination(p: P): string | null {

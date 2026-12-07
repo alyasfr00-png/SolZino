@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { chain } from "@/lib/server/chain";
 import { ApiError } from "@/lib/server/config";
-import { adminStats, banUser, isMaintenance, listBans, payoutIssues, retryPayout, setMaintenance, unbanUser } from "@/lib/server/engine";
+import { adminStats, banChat, banUser, getChatPin, isMaintenance, listBans, muteChat, payoutIssues, retryPayout, setMaintenance, unbanChat, unbanUser, unmuteChat, unpinChat } from "@/lib/server/engine";
+import { ownerOverview } from "@/lib/server/owner";
 import { readJson, respond } from "@/lib/server/http";
 
 const fails = new Map<string, { n: number; until: number }>();
@@ -27,7 +28,8 @@ export function GET(req: Request) {
     check(req);
     let houseLamports: number | null = null;
     try { houseLamports = await chain.houseLamports(); } catch { houseLamports = null; }
-    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), houseLamports, houseAddress: chain.houseAddress() };
+    const o = ownerOverview();
+    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), problems: o.payouts, chatMutes: o.mutes, chatBans: o.bans, pin: getChatPin(), houseLamports, houseAddress: chain.houseAddress() };
   });
 }
 
@@ -50,6 +52,11 @@ export function POST(req: Request) {
       unbanUser(String(body.pid ?? "").trim());
       return { ok: true };
     }
+    if (action === "chat-mute") { muteChat(String(body.pid ?? ""), Number(body.minutes), String(body.reason ?? "")); return { ok: true }; }
+    if (action === "chat-unmute") { unmuteChat(String(body.pid ?? "")); return { ok: true }; }
+    if (action === "chat-ban") { banChat(String(body.pid ?? ""), String(body.reason ?? "")); return { ok: true }; }
+    if (action === "chat-unban") { unbanChat(String(body.pid ?? "")); return { ok: true }; }
+    if (action === "chat-unpin") { unpinChat(); return { ok: true }; }
     if (action === "retry-payout") {
       const roundId = Number(body.roundId);
       if (!Number.isInteger(roundId)) throw new ApiError("Missing round.");

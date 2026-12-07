@@ -902,3 +902,26 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 @keyframes rkSpark{0%{opacity:0;transform:translateY(0) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translateY(-520px) rotate(280deg)}}
 @media(max-width:480px){.rk-title{font-size:36px}.rk-figure{font-size:40px}.rk-actions{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.rk,.rk-rays,.rk-sparks i,.rk-ring,.rk-title span,.rk-figure,.rk-stats div{animation:none!important}.rk{transition:none}}
+
+/* ---- owner chat tools, pinned message, maintenance ---- */
+.maint-bar{margin:0 0 12px;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;color:#ffe3a8;background:linear-gradient(90deg,rgba(255,170,40,.2),rgba(255,120,40,.1));border:1px solid rgba(255,190,80,.5)}
+.owner-tag{display:inline-block;margin-right:6px;padding:1px 7px;border-radius:6px;font-size:10px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#2a1a00;background:linear-gradient(180deg,#ffe08a,#f0a82c);box-shadow:0 0 10px rgba(255,190,70,.55)}
+.msg.owner .bubble{background:linear-gradient(135deg,rgba(255,196,80,.18),rgba(124,92,255,.14));border-color:rgba(255,200,90,.6);box-shadow:0 0 18px rgba(255,190,70,.16)}
+.msg.owner b{color:#ffe9b3}.msg.owner p{color:#fff3d6}
+.owner-btn{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:12px;font-weight:800;color:#2a1a00;background:linear-gradient(180deg,#ffe08a,#f0a82c);border:0;cursor:pointer}
+.owner-btn b{min-width:18px;padding:0 5px;border-radius:9px;font-size:11px;color:#fff;background:#7c5cff}
+.owner-btn.alert b{background:#e5384f;animation:ownerPulse 1.2s ease-in-out infinite}
+@keyframes ownerPulse{50%{box-shadow:0 0 0 5px rgba(229,56,79,0)}0%{box-shadow:0 0 0 0 rgba(229,56,79,.7)}}
+.owner-desk{margin:8px 12px 0;padding:10px 12px;border-radius:14px;background:rgba(10,5,24,.85);border:1px solid rgba(255,200,90,.35);max-height:240px;overflow:auto;font-size:12.5px}
+.owner-desk ul{list-style:none;margin:0 0 6px;padding:0}.owner-desk li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06);color:#d6cdf0}
+.owner-desk li em{font-style:normal;color:var(--muted)}.owner-desk li.bad span,.owner-desk li.bad em{color:#ff9aa8}
+.owner-desk li button{background:none;border:0;color:#a995ff;cursor:pointer;font-weight:700}
+.od-h{margin:6px 0 2px;font-size:10px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#ffd78a}.od-ok{margin:0 0 6px;color:var(--muted)}
+.chat-pin{display:flex;align-items:flex-start;gap:8px;margin:8px 12px 0;padding:8px 10px;border-radius:12px;color:#e4dbff;background:rgba(124,92,255,.16);border:1px solid rgba(160,130,255,.4)}
+.chat-pin.owner{border-color:rgba(255,200,90,.6);background:linear-gradient(135deg,rgba(255,196,80,.16),rgba(124,92,255,.12))}
+.chat-pin svg{flex:none;margin-top:3px;color:#ffd78a}.chat-pin div{flex:1;min-width:0}.chat-pin b{font-size:12px}.chat-pin p{margin:2px 0 0;font-size:13px;overflow-wrap:anywhere}
+.chat-pin button{background:none;border:0;color:#cfc6ee;font-size:18px;line-height:1;cursor:pointer}
+.mod-dot{background:none;border:0;color:var(--muted);cursor:pointer;font-weight:900;padding:0 4px}
+.mod-menu{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.mod-menu button{padding:4px 9px;border-radius:8px;font-size:11.5px;font-weight:700;color:#e4dbff;background:rgba(124,92,255,.22);border:1px solid rgba(160,130,255,.35);cursor:pointer}
+.mod-menu button.danger{color:#ffb4bd;background:rgba(255,92,110,.16);border-color:rgba(255,106,122,.4)}

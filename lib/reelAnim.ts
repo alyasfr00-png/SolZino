@@ -66,36 +66,26 @@ export function readX(track: HTMLElement) {
 }
 
 /**
- * Distance travelled after `elapsed` ms, built to tease.
- * 1. A fast burst right at the start.
- * 2. A long ease-out that crawls past the cards just before the winner, to a stop slightly past it.
- * 3. A loose slip back that settles on the winner, so it looks like it nearly landed on the next one.
+ * Distance travelled after `elapsed` ms. Always moves forward and never backs up:
+ * a fast burst, then a long ease-out that crawls over the last few players and settles on the winner.
+ * `power` (how long the crawl is), `lead` (how hard the burst starts) and `hold` (how the two
+ * slow-downs are mixed) are drawn fresh for every spin, so no two spins feel the same.
  */
-/** A fresh feel for every spin: how sharp the start is, how it creeps, and whether it overshoots, undershoots or hits dead on. */
-export type SpinFeel = { power: number; backFrac: number; over: number };
+export type SpinFeel = { power: number; lead: number; hold: number };
 export function randomFeel(): SpinFeel {
   const rnd = (a: number, b: number) => a + Math.random() * (b - a);
-  const kind = Math.random();
-  // overshoot (slips back), undershoot (creeps forward), or a near miss that barely moves
-  const over = kind < 0.5 ? rnd(0.12, 0.62) : kind < 0.8 ? -rnd(0.1, 0.4) : rnd(-0.04, 0.05);
-  return { power: rnd(2.6, 5.2), backFrac: rnd(0.14, 0.32), over };
+  return { power: rnd(3.2, 5), lead: rnd(0.78, 1.1), hold: rnd(0, 1) };
 }
 
-export function travelAt(elapsed: number, ms: number, distance: number, _v0 = 0, pitch = STEP, feel?: SpinFeel) {
+export function travelAt(elapsed: number, ms: number, distance: number, _v0 = 0, _pitch = STEP, feel?: SpinFeel) {
   if (elapsed <= 0) return 0;
   if (elapsed >= ms) return distance;
-  const f = feel ?? { power: 4, backFrac: 0.25, over: 0.46 };
-  const back = Math.min(1_900, ms * f.backFrac);
-  const mainMs = ms - back;
-  const over = Math.sign(f.over || 1) * Math.min(pitch * Math.abs(f.over), distance * 0.2);
-  const reach = distance + over;
-  if (elapsed <= mainMs) {
-    const t = elapsed / mainMs;
-    return reach * (1 - Math.pow(1 - t, f.power));
-  }
-  const u = (elapsed - mainMs) / back;
-  const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-  return reach - over * eased;
+  const f = feel ?? { power: 4, lead: 1, hold: 0.5 };
+  const t = Math.pow(elapsed / ms, f.lead);
+  const slow = 1 - Math.pow(1 - t, f.power + 1);
+  const quick = 1 - Math.pow(1 - t, f.power - 0.6);
+  const k = 0.3 + 0.5 * f.hold;
+  return distance * (quick * (1 - k) + slow * k);
 }
 
 /** Drop the per-card tilt so the row sits straight again under the pointer. */

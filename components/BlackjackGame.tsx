@@ -101,7 +101,7 @@ function Total({ cards, show, hidden }: { cards: Card[]; show: boolean; hidden: 
   );
 }
 
-function Hand({ seat, view, faceUp, from, mine }: { seat: SeatView | null; view: MatchView; faceUp: boolean; from: "top" | "bottom"; mine: boolean }) {
+function Hand({ seat, view, faceUp, upN = 0, from, mine }: { seat: SeatView | null; view: MatchView; faceUp: boolean; upN?: number; from: "top" | "bottom"; mine: boolean }) {
   const count = seat?.cardCount ?? 0;
   const [landed, setLanded] = useState(0);
   const onLand = useCallback(() => setLanded((n) => n + 1), []);
@@ -117,12 +117,12 @@ function Hand({ seat, view, faceUp, from, mine }: { seat: SeatView | null; view:
           // Opening deal goes A, B, A, B; later hits fly in at once.
           const delay = i < 2 ? 250 + (isA ? i * 2 : i * 2 + 1) * DEAL_STEP : 0;
           const up = !cards && i === 0 && !!seat?.upCard; // opponent's face-up card
-          return <RevealCard key={i} card={cards?.[i] ?? (up ? seat!.upCard : null)} faceUp={faceUp || up} delay={delay} from={from} onLand={onLand} />;
+          return <RevealCard key={i} card={cards?.[i] ?? (up ? seat!.upCard : null)} faceUp={faceUp || up || i < upN} delay={delay} from={from} onLand={onLand} />;
         })}
       </div>
       {mine ? (
         <Total cards={seen} show hidden={false} />
-      ) : faceUp ? (
+      ) : faceUp || (upN >= count && count > 0) ? (
         allIn && cards ? <Total cards={cards} show hidden={false} /> : null
       ) : (
         landed >= 2 ? <Total cards={Array.from({ length: Math.min(landed, count) }, () => ({ r: "2", s: "S" as const }))} show={false} hidden /> : null
@@ -157,6 +157,10 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   const [skew, setSkew] = useState(0);
   const [intro, setIntro] = useState<null | "mining" | "hashed" | "done">(null);
   const [revealAt, setRevealAt] = useState(0);
+  const [flipN, setFlipN] = useState(0); // cards turned over so far at the showdown
+  const [verdict, setVerdict] = useState(false); // win/loss shown only after the cards are turned
+  const liveSeen = useRef(false);
+  const showdown = useRef(false);
   const prevStatus = useRef<string | null>(null);
   const introStarted = useRef(false);
   const timers = useRef<number[]>([]);
@@ -168,6 +172,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
       const fresh = v.startedAt != null && v.now - v.startedAt < 8000;
       const justStarted = prevStatus.current === "waiting" && v.status !== "waiting";
       prevStatus.current = v.status;
+      if (v.status === "playing" || v.status === "waiting") liveSeen.current = true;
       if (!introStarted.current && (v.status === "playing" || v.status === "settled") && (fresh || justStarted)) {
         introStarted.current = true;
         setIntro("mining");
@@ -248,7 +253,8 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   const reasonText = bustReason(m?.reason ?? null);
   const dealing = intro === "mining" || intro === "hashed";
   const revealed = clock >= revealAt;
-  const over = m?.status === "settled" && revealed && !dealing;
+  const ended = m?.status === "settled" && revealed && !dealing;
+  const over = ended && verdict;
   const playing = m?.status === "playing";
   const myTurn = playing && !dealing && revealed && m?.turn === mine && you?.state === "play" && mine != null;
   const turnMs = m?.turnMs ?? 45_000;
@@ -260,6 +266,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   if (m) {
     if (m.status === "waiting") pill = "Waiting for opponent…";
     else if (m.status === "cancelled") pill = "Match cancelled";
+    else if (ended && !verdict) pill = "Revealing cards…";
     else if (over) pill = reasonText ?? "Match over";
     else if (mine && !myTurn) pill = dealing || !revealed ? "Dealing…" : "Opponent's turn";
     else if (mine) pill = secs != null ? `Your move · ${secs}s` : "Your move";
@@ -282,6 +289,19 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   }, [outcome, id]);
 
   const youLetter: Seat = mine ?? "A";
+  const oppCount = opp?.cardCount ?? 0;
+  // When a match finishes in front of you, turn the opponent's cards over one at a time, then show who won.
+  useEffect(() => {
+    if (!ended || showdown.current) return;
+    showdown.current = true;
+    if (!liveSeen.current) { setFlipN(99); setVerdict(true); return; }
+    const ids: number[] = [];
+    const total = Math.max(oppCount, 1);
+    for (let i = 0; i < total; i++) ids.push(window.setTimeout(() => setFlipN(i + 1), 600 + i * 800));
+    ids.push(window.setTimeout(() => setVerdict(true), 600 + total * 800 + 500));
+    timers.current.push(...ids);
+  }, [ended, oppCount]);
+
   const stateText = (s: SeatView | null, letter: Seat) => {
     if (over && m?.winner) {
       if (m.winner === "push") return "Push";
@@ -309,7 +329,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
           <div className="bj-table">
             <div className="bj-seat top">
               <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp, youLetter === "A" ? "B" : "A")} result={over ? plateResult(opp, youLetter === "A" ? "B" : "A") : undefined} timer={ringOf(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
-              {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" mine={false} /> : (
+              {opp && !dealing ? <Hand seat={opp} view={m} faceUp={false} upN={ended ? flipN : 0} from="top" mine={false} /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
             </div>
@@ -328,7 +348,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
             )}
             <div className="bj-seat bottom">
               <Plate p={you} fallback="You" stake={m.stake} status={stateText(you, youLetter)} result={over ? plateResult(you, youLetter) : undefined} timer={ringOf(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
-              {you && !dealing ? <Hand seat={you} view={m} faceUp={!watching || over} from="bottom" mine={!watching} /> : (
+              {you && !dealing ? <Hand seat={you} view={m} faceUp={!watching} upN={watching && ended ? flipN : 0} from="bottom" mine={!watching} /> : (
                 <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
             </div>

@@ -9,15 +9,16 @@ export function CoinFace({ side }: { side: Side }) {
   const gold = side === "tails";
   const id = gold ? "cg" : "cp";
   const c = gold
-    ? { rim: "#7a4f16", rim2: "#c78a2c", seg: "#ffd77a", seg2: "#f0b24a", disc: "#2b2024", discHi: "#4a3a3c", line: "#e8b155", mark: "#f6c768" }
-    : { rim: "#2c1486", rim2: "#5a38d6", seg: "#c8b6ff", seg2: "#9a7cf5", disc: "#271063", discHi: "#3d1f9c", line: "#8f72ff", mark: "#8a63ff" };
+    ? { rim: "#3a230a", rim2: "#8a5c1c", seg: "#c4953f", seg2: "#9a6a24", disc: "#120c0e", discHi: "#2a2024", line: "#b8873a", mark: "#d9a24a" }
+    : { rim: "#150745", rim2: "#3a22a0", seg: "#7f68d8", seg2: "#5a42b8", disc: "#0d0530", discHi: "#1e0e5c", line: "#5f45d0", mark: "#7a58f0" };
   return (
     <svg viewBox="0 0 200 200" aria-hidden className="cf-svg">
       <defs>
         <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c.rim2} /><stop offset="1" stopColor={c.rim} /></linearGradient>
         <linearGradient id={`${id}-seg`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.seg} /><stop offset="1" stopColor={c.seg2} /></linearGradient>
         <radialGradient id={`${id}-disc`} cx=".35" cy=".3" r=".9"><stop offset="0" stopColor={c.discHi} /><stop offset="1" stopColor={c.disc} /></radialGradient>
-        <linearGradient id={`${id}-mark`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={gold ? "#ffe3a0" : "#b9a1ff"} /><stop offset="1" stopColor={c.mark} /></linearGradient>
+        <linearGradient id={`${id}-mark`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={gold ? "#e3b865" : "#9a80f0"} /><stop offset="1" stopColor={c.mark} /></linearGradient>
+        <radialGradient id="vig" cx=".5" cy=".5" r=".5"><stop offset=".55" stopColor="#000" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".42" /></radialGradient>
       </defs>
       <circle cx="100" cy="100" r="98" fill="#0a0418" opacity=".55" />
       <circle cx="100" cy="100" r="96" fill={`url(#${id}-rim)`} />
@@ -37,9 +38,10 @@ export function CoinFace({ side }: { side: Side }) {
           <path d="M84 25H36L24 41L72 55L62 76H14" fill="none" stroke={`url(#${id}-mark)`} strokeWidth="15" strokeLinecap="butt" strokeLinejoin="miter" strokeMiterlimit="4" />
         </g>
       )}
-      <circle cx="100" cy="100" r="95" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="1.5" />
+      <circle cx="100" cy="100" r="95" fill="none" stroke="#fff" strokeOpacity=".07" strokeWidth="1.5" />
       <circle cx="100" cy="100" r="66" fill="none" stroke="#000" strokeOpacity=".35" strokeWidth="3" />
-      <ellipse cx="72" cy="48" rx="46" ry="17" fill="#fff" opacity=".14" transform="rotate(-30 72 52)" />
+      <circle cx="100" cy="100" r="96" fill="url(#vig)" />
+      <ellipse cx="72" cy="48" rx="46" ry="17" fill="#fff" opacity=".035" transform="rotate(-30 72 52)" />
     </svg>
   );
 }

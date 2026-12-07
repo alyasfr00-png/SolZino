@@ -71,16 +71,27 @@ export function readX(track: HTMLElement) {
  * 2. A long ease-out that crawls past the cards just before the winner, to a stop slightly past it.
  * 3. A loose slip back that settles on the winner, so it looks like it nearly landed on the next one.
  */
-export function travelAt(elapsed: number, ms: number, distance: number, _v0 = 0, pitch = STEP) {
+/** A fresh feel for every spin: how sharp the start is, how it creeps, and whether it overshoots, undershoots or hits dead on. */
+export type SpinFeel = { power: number; backFrac: number; over: number };
+export function randomFeel(): SpinFeel {
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  const kind = Math.random();
+  // overshoot (slips back), undershoot (creeps forward), or a near miss that barely moves
+  const over = kind < 0.5 ? rnd(0.12, 0.62) : kind < 0.8 ? -rnd(0.1, 0.4) : rnd(-0.04, 0.05);
+  return { power: rnd(2.6, 5.2), backFrac: rnd(0.14, 0.32), over };
+}
+
+export function travelAt(elapsed: number, ms: number, distance: number, _v0 = 0, pitch = STEP, feel?: SpinFeel) {
   if (elapsed <= 0) return 0;
   if (elapsed >= ms) return distance;
-  const back = Math.min(1_700, ms * 0.25);
+  const f = feel ?? { power: 4, backFrac: 0.25, over: 0.46 };
+  const back = Math.min(1_900, ms * f.backFrac);
   const mainMs = ms - back;
-  const over = Math.min(pitch * 0.46, distance * 0.2);
+  const over = Math.sign(f.over || 1) * Math.min(pitch * Math.abs(f.over), distance * 0.2);
   const reach = distance + over;
   if (elapsed <= mainMs) {
     const t = elapsed / mainMs;
-    return reach * (1 - Math.pow(1 - t, 4));
+    return reach * (1 - Math.pow(1 - t, f.power));
   }
   const u = (elapsed - mainMs) / back;
   const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
@@ -149,6 +160,7 @@ export function beginSpin(opts: {
     target = opts.winIndex + Math.max(0, opts.copies - 1) * opts.seqLen;
     to = offsetFor(target, pitch);
   }
+  const feel = randomFeel();
   const run: SpinRun = { round: opts.round, target, done: opts.onDone };
   spinRun = run;
   opts.onTarget(target);
@@ -179,7 +191,7 @@ export function beginSpin(opts: {
   const frame = (now: number) => {
     if (spinRun !== run || !opts.track.isConnected) return;
     const elapsed = now - start;
-    const moved = travelAt(elapsed, opts.ms, distance, opts.v0, pitch);
+    const moved = travelAt(elapsed, opts.ms, distance, opts.v0, pitch, feel);
     const x = from - moved;
     const v = (lastX - x) / Math.max(1, now - lastT);
     lastX = x;

@@ -56,7 +56,7 @@ function TimerRing({ w, h, deadline, skew, total }: { w: number; h: number; dead
   );
 }
 
-function Plate({ p, fallback, stake, status, me, tag, timer }: { p: SeatView | null; fallback: string; stake: number; status?: string; me: boolean; tag?: string; timer?: { deadline: number; skew: number; total: number } | null }) {
+function Plate({ p, fallback, stake, status, result, me, tag, timer }: { p: SeatView | null; fallback: string; stake: number; status?: string; result?: "won" | "lost" | "push"; me: boolean; tag?: string; timer?: { deadline: number; skew: number; total: number } | null }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   useEffect(() => {
@@ -80,7 +80,7 @@ function Plate({ p, fallback, stake, status, me, tag, timer }: { p: SeatView | n
         <span className={`bj-tag${me ? " me" : ""}`}>{tag ?? (me ? "YOU" : "OPPONENT")}</span>
         <b>{p?.name ?? fallback}</b>
         <span className="bj-pstake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{sol(stake)}</span>
-        {status && <small>{status}</small>}
+        {status && <small className={result ? `res ${result}` : undefined}>{status}</small>}
       </div>
     </div>
   );
@@ -237,6 +237,8 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
   // A viewer who is not seated sees the creator on top and an empty "You" seat to join; spectators see both players.
   const you = m ? (mine == null ? (watching ? m.A : null) : youSeat === "A" ? m.A : m.B) : null;
   const opp = m ? (mine == null ? (watching ? m.B : m.A) : oppSeat === "A" ? m.A : m.B) : null;
+  const plateResult = (_s: SeatView | null, letter: Seat): "won" | "lost" | "push" | undefined =>
+    !m?.winner ? undefined : m.winner === "push" ? "push" : m.winner === letter ? "won" : "lost";
   const nameOf = (s: Seat) => (s === "A" ? m?.A?.name : m?.B?.name) ?? "Player";
   const bustReason = (r: string | null) => {
     if (r !== "Opponent busted" || !m?.winner || m.winner === "push") return r;
@@ -279,7 +281,15 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
     window.setTimeout(() => { if (outcome === "win") bjWin(); else if (outcome === "lose") bjLose(); else settle(); }, 700);
   }, [outcome, id]);
 
-  const stateText = (s: SeatView | null) => (s?.state === "bust" ? "Bust" : s?.state === "stand" ? "Standing" : undefined);
+  const youLetter: Seat = mine ?? "A";
+  const stateText = (s: SeatView | null, letter: Seat) => {
+    if (over && m?.winner) {
+      if (m.winner === "push") return "Push";
+      const res = m.winner === letter ? "Won" : "Lost";
+      return s?.state === "bust" ? `${res} · Bust` : res;
+    }
+    return s?.state === "bust" ? "Bust" : s?.state === "stand" ? "Standing" : undefined;
+  };
 
   return (
     <div className="bj-modal" role="dialog" aria-modal="true" aria-label={`Blackjack #${id}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -298,14 +308,15 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
         {m && (
           <div className="bj-table">
             <div className="bj-seat top">
-              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp)} timer={ringOf(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
+              <Plate p={opp} fallback="Waiting for opponent" stake={m.stake} status={stateText(opp, youLetter === "A" ? "B" : "A")} result={over ? plateResult(opp, youLetter === "A" ? "B" : "A") : undefined} timer={ringOf(opp)} me={false} tag={watching ? "PLAYER 2" : undefined} />
               {opp && !dealing ? <Hand seat={opp} view={m} faceUp={over} from="top" mine={false} /> : (
                 <div className="bj-hand top"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
             </div>
             {over ? (
               <div className={`bj-result ${outcome}`}>
-                <b>{outcome === "win" ? "You win" : outcome === "lose" ? "You lose" : outcome === "push" ? "Push" : `${winnerName ?? "Nobody"} wins`}</b>
+                <i className="bj-res-ico" aria-hidden>{outcome === "win" ? "★" : outcome === "lose" ? "✕" : outcome === "push" ? "=" : "♛"}</i>
+                <b>{outcome === "win" ? "You won" : outcome === "lose" ? "You lost" : outcome === "push" ? "Push" : `${winnerName ?? "Nobody"} won`}</b>
                 <span>
                   {outcome === "push" ? (m.reason === "Both players busted" ? "Tie, both busted. Stakes refunded." : "Tie. Both stakes are refunded.") : outcome === "win" ? `+${sol(m.payout ?? 0)} SOL` : outcome === "lose" ? `-${sol(m.stake)} SOL` : `${sol(m.payout ?? 0)} SOL`}
                   {reasonText && outcome !== "push" ? ` · ${reasonText}` : ""}
@@ -316,7 +327,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
               <div className="bj-vs" aria-hidden>VS</div>
             )}
             <div className="bj-seat bottom">
-              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you)} timer={ringOf(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
+              <Plate p={you} fallback="You" stake={m.stake} status={stateText(you, youLetter)} result={over ? plateResult(you, youLetter) : undefined} timer={ringOf(you)} me={!watching} tag={watching ? "PLAYER 1" : undefined} />
               {you && !dealing ? <Hand seat={you} view={m} faceUp={!watching || over} from="bottom" mine={!watching} /> : (
                 <div className="bj-hand bottom"><div className="bj-slot" /><div className="bj-slot" /></div>
               )}
@@ -357,7 +368,7 @@ export function BlackjackGame({ id, onClose }: { id: number; onClose: () => void
         {err && <p className="bj-err" role="alert">{err}</p>}
 
         {m && (
-          <details className="bj-fair" open={over}>
+          <details className="bj-fair">
             <summary>Provably fair</summary>
             <dl>
               <dt>Server seed hash (committed before anyone joined)</dt><dd><code>{m.seedHash}</code></dd>

@@ -77,51 +77,69 @@ export function ResultCard({
   const payoutShown = win ? payout : 0;
   const chanceLabel = `${(chance * 100).toFixed(1)}%`;
 
+  const tilt = (e: React.MouseEvent<HTMLElement>) => {
+    const el = e.currentTarget;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty("--rx", `${(-y * 10).toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${(x * 12).toFixed(2)}deg`);
+    el.style.setProperty("--mx", `${((x + 0.5) * 100).toFixed(0)}%`);
+  };
+  const untilt = (e: React.MouseEvent<HTMLElement>) => {
+    e.currentTarget.style.setProperty("--rx", "0deg");
+    e.currentTarget.style.setProperty("--ry", "0deg");
+  };
+  const gold = win ? "Winning ticket" : "Your ticket";
+
   return (
     <div className="rc-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <article className={`pnl-card ${win ? "is-win" : "is-loss"}`} role="dialog" aria-modal="true" aria-label={win ? "You won" : "You lost"}>
-        <header className="pnl-top">
-          <div className="pnl-brand">
-            <span className="pnl-logo" aria-hidden><LogoMark /></span>
-            <span className="pnl-brand-name">SOL<span className="zino">ZINO</span></span>
-          </div>
-          <span className="pnl-round">Round {round}</span>
-        </header>
-
-        <div className="pnl-layout">
-          <section className="pnl-hero">
-            <span className="pnl-badge" aria-hidden>{win ? "★" : "✕"}</span>
-            <p className="pnl-headline">{win ? "You won" : "You lost"}</p>
-            <p className="pnl-kicker">{win ? "Jackpot won" : "Round settled"}</p>
-            <p className={`pnl-figure ${win ? "up" : "down"}`}>{sol4(shown)}</p>
-            <p className="pnl-unit">SOL {win ? "profit" : "loss"}</p>
-            <p className="pnl-sub">{win ? "Paid to your wallet after the 10% fee" : "Your stake stayed in the pot"}</p>
-          </section>
-
-          <section className="pnl-panel">
-            <div className="pnl-player">
-              <Mark name={name} hue={hue} size={48} pid={pid} src={pfp} />
-              <div className="pnl-user-meta">
-                <strong>{name}</strong>
-                <span>{win ? "Winning ticket" : "Your ticket"}</span>
-              </div>
-              <span className={`pnl-pill ${win ? "win" : "loss"}`}>{win ? "Won" : "Lost"}</span>
+      <div className="rk-scene">
+        <article
+          className={`rk ${win ? "is-win" : "is-loss"}`} role="dialog" aria-modal="true" aria-label={win ? "You won" : "You lost"}
+          onMouseMove={tilt} onMouseLeave={untilt}
+        >
+          <i className="rk-sheen" aria-hidden />
+          {win && <div className="rk-sparks" aria-hidden>{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ["--i" as string]: i }} />)}</div>}
+          <header className="rk-top">
+            <div className="rk-brand">
+              <span className="rk-logo" aria-hidden><LogoMark /></span>
+              <span className="rk-brand-name">SOL<span>ZINO</span></span>
             </div>
-            <dl className="pnl-rows">
-              <div><dt>Bet</dt><dd>{wager.toFixed(4)} <SolIcon size={13} /></dd></div>
-              <div><dt>{win ? "Payout" : "Returned"}</dt><dd>{payoutShown.toFixed(4)} <SolIcon size={13} /></dd></div>
-              <div><dt>Pot</dt><dd>{pot.toFixed(4)} <SolIcon size={13} /></dd></div>
-              <div><dt>Chance</dt><dd>{chanceLabel}</dd></div>
-            </dl>
-          </section>
-        </div>
+            <span className="rk-round">Jackpot · Round {round}</span>
+          </header>
 
-        <footer className="pnl-actions">
-          <button type="button" className="pnl-play" onClick={onClose}>Play now</button>
-          <button type="button" className="pnl-copy" onClick={() => void copyImage()}>Copy image</button>
-        </footer>
-        {copyNote && <p className="pnl-copy-note">{copyNote}</p>}
-      </article>
+          <section className="rk-hero">
+            <div className="rk-medal" aria-hidden>
+              <span className="rk-rays" />
+              <span className="rk-ring"><span className="rk-core">{win ? "★" : "✕"}</span></span>
+              <span className="rk-floor" />
+            </div>
+            <h2 className="rk-title"><span>{win ? "You won" : "You lost"}</span></h2>
+            <p className={`rk-figure ${win ? "up" : "down"}`}>{sol4(shown)}<small>SOL</small></p>
+            <p className="rk-sub">{win ? "Paid to your wallet after the 10% fee" : "Your stake stayed in the pot"}</p>
+          </section>
+
+          <section className="rk-player">
+            <span className="rk-ava"><Mark name={name} hue={hue} size={50} pid={pid} src={pfp} /></span>
+            <div className="rk-who"><strong>{name}</strong><span>{gold}</span></div>
+            <span className={`rk-pill ${win ? "win" : "loss"}`}>{win ? "Won" : "Lost"}</span>
+          </section>
+
+          <dl className="rk-stats">
+            <div><dt>Bet</dt><dd>{wager.toFixed(4)} <SolIcon size={13} /></dd></div>
+            <div><dt>{win ? "Payout" : "Returned"}</dt><dd>{payoutShown.toFixed(4)} <SolIcon size={13} /></dd></div>
+            <div><dt>Pot</dt><dd>{pot.toFixed(4)} <SolIcon size={13} /></dd></div>
+            <div><dt>Chance</dt><dd>{chanceLabel}</dd></div>
+          </dl>
+
+          <footer className="rk-actions">
+            <button type="button" className="rk-play" onClick={onClose}>Play now</button>
+            <button type="button" className="rk-copy" onClick={() => void copyImage()}>Copy image</button>
+          </footer>
+          {copyNote && <p className="rk-note">{copyNote}</p>}
+        </article>
+      </div>
     </div>
   );
 }

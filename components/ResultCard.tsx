@@ -90,6 +90,8 @@ export function ResultCard({
 
         <div className="pnl-layout">
           <section className="pnl-hero">
+            <span className="pnl-badge" aria-hidden>{win ? "★" : "✕"}</span>
+            <p className="pnl-headline">{win ? "You won" : "You lost"}</p>
             <p className="pnl-kicker">{win ? "Jackpot won" : "Round settled"}</p>
             <p className={`pnl-figure ${win ? "up" : "down"}`}>{sol4(shown)}</p>
             <p className="pnl-unit">SOL {win ? "profit" : "loss"}</p>
@@ -163,7 +165,7 @@ async function paintCard(d: { win: boolean; name: string; hue: number; pfp?: str
   c.fillStyle = "#c8bde4";
   c.font = "650 28px ui-sans-serif, system-ui, sans-serif";
   c.fillText(d.win ? "You won" : "You lost", 56, 210);
-  c.fillStyle = d.win ? "#c6f3df" : "#f0c4c8";
+  c.fillStyle = d.win ? "#7dffc0" : "#ff8a9a";
   c.font = "750 84px ui-sans-serif, system-ui, sans-serif";
   c.fillText(`${sol4(d.shown)} SOL`, 56, 310);
   c.fillStyle = "#8f84aa";

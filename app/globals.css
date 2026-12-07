@@ -818,3 +818,29 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
   .cf-table>.cf-player:last-child{grid-area:b}
 }
 @media(prefers-reduced-motion:reduce){.cf-sides button{transition:none}}
+
+/* ---- jackpot result card: vivid Solzino theme ---- */
+.pnl-card{background:radial-gradient(90% 55% at 50% -10%,var(--pc,rgba(124,92,255,.4)),transparent 62%),linear-gradient(180deg,#1b1038 0%,#0e0720 52%,#07040f 100%)}
+.pnl-card.is-win{--pc:rgba(63,224,160,.4);--pa:#3fe0a0;--pb:#12a06a;border-color:rgba(63,224,160,.65);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -28px 40px rgba(0,0,0,.5),0 28px 60px rgba(0,0,0,.55),0 0 80px rgba(63,224,160,.28)}
+.pnl-card.is-loss{--pc:rgba(255,92,110,.34);--pa:#ff6a7a;--pb:#c42a45;border-color:rgba(255,106,122,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -28px 40px rgba(0,0,0,.5),0 28px 60px rgba(0,0,0,.55),0 0 80px rgba(255,80,100,.22)}
+.pnl-card::before{background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.1) 48%,transparent 60%);background-size:260% 100%;height:100%;animation:pnlShine 3.2s ease-in-out 1s infinite}
+@keyframes pnlShine{0%{background-position:130% 0}60%,100%{background-position:-60% 0}}
+.pnl-hero{text-align:center;background:linear-gradient(180deg,rgba(255,255,255,.07),transparent 40%),linear-gradient(180deg,#25175a,#110a2a);border-color:rgba(190,170,255,.4)}
+.pnl-hero::before{content:"";position:absolute;inset:-30% -10% auto;height:80%;background:radial-gradient(ellipse at 50% 0,var(--pc),transparent 70%);pointer-events:none}
+.pnl-hero>*{position:relative}
+.pnl-badge{display:grid;place-items:center;width:52px;height:52px;margin:0 auto 8px;border-radius:50%;font-size:26px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--pa,#8f72ff),var(--pb,#5a38d6));box-shadow:0 0 0 7px rgba(255,255,255,.06),0 0 32px var(--pc),inset 0 2px 0 rgba(255,255,255,.35);animation:bjPop .7s cubic-bezier(.2,1.4,.4,1) .15s both}
+.pnl-headline{margin:0;font-size:40px;line-height:1;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:.01em;animation:pnlIn .6s cubic-bezier(.16,1,.3,1) both}
+.is-win .pnl-headline{color:#c9ffe3;text-shadow:0 0 26px rgba(63,224,160,.7),0 4px 0 rgba(0,0,0,.35)}
+.is-loss .pnl-headline{color:#ffd0d6;text-shadow:0 0 26px rgba(255,92,110,.6),0 4px 0 rgba(0,0,0,.35)}
+.pnl-kicker{margin-top:10px}
+.pnl-figure{font-size:56px}
+.pnl-figure.up{color:#6ff0b0;text-shadow:0 3px 0 rgba(0,0,0,.4),0 0 28px rgba(63,224,160,.55)}
+.pnl-figure.down{color:#ff8a9a;text-shadow:0 3px 0 rgba(0,0,0,.4),0 0 28px rgba(255,92,110,.5)}
+.pnl-sub{margin-left:auto;margin-right:auto}
+.pnl-pill.win{background:rgba(63,224,160,.18);color:#baffdb;border-color:rgba(63,224,160,.55);box-shadow:0 0 14px rgba(63,224,160,.35)}
+.pnl-pill.loss{background:rgba(255,92,110,.16);color:#ffb4bd;border-color:rgba(255,106,122,.5)}
+.pnl-rows div{background:linear-gradient(180deg,#1f1448,#0d0822);border-color:rgba(160,130,255,.3)}
+.pnl-play{background:linear-gradient(180deg,#8f72ff 0%,#5a38d6 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 6px 0 #2a1470,0 14px 26px rgba(90,56,214,.5)}
+.pnl-play:active{transform:translateY(3px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 3px 0 #2a1470,0 8px 16px rgba(90,56,214,.4)}
+@media(max-width:560px){.pnl-headline{font-size:32px}.pnl-figure{font-size:44px}}
+@media(prefers-reduced-motion:reduce){.pnl-card::before{animation:none}}

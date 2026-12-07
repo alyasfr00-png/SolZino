@@ -135,7 +135,7 @@ export function pickWeighted(seats: Seat[], roll: number) {
   return seats[seats.length - 1];
 }
 
-export const SPIN_MS = 7_600;
+export const SPIN_MS = 9_800;
 /** Winner tile settle. The result and the balance wait until this finishes. */
 export const LAND_MS = 700;
 export const SPIN_CARDS = 36;

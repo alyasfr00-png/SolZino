@@ -766,8 +766,8 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .cf-spinbox{position:relative;z-index:2;perspective:900px;will-change:transform}
 .cf-shadow{position:absolute;left:50%;bottom:6px;border-radius:50%;background:radial-gradient(ellipse,rgba(124,92,255,.7),transparent 70%);transform:translateX(-50%);will-change:transform,opacity}
 .cf-coin{position:relative;transform-style:preserve-3d;will-change:transform}
-.cf-edge{position:absolute;inset:0;border-radius:50%;background:#4a37b8;backface-visibility:visible}
-.cf-edge:nth-child(3n+1){background:#6a52e0}.cf-edge:nth-child(3n+2){background:#34238f}
+.cf-edge{position:absolute;inset:0;border-radius:50%;background:#1d1250;backface-visibility:visible}
+.cf-edge:nth-child(3n+1){background:#2c1c78}.cf-edge:nth-child(3n+2){background:#120a36}
 .cf-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:50%}
 .cf-glow{position:absolute;z-index:1;width:190%;height:190%;left:-45%;top:-45%;border-radius:50%;pointer-events:none;opacity:.4;will-change:opacity,transform;background:radial-gradient(circle,rgba(150,112,255,.75) 0,rgba(124,92,255,.38) 28%,rgba(90,56,224,.14) 48%,transparent 66%)}
 .cf-ring{position:absolute;z-index:3;width:138%;height:138%;left:-19%;top:-19%;pointer-events:none;opacity:0;will-change:opacity,transform}

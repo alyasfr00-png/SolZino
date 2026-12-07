@@ -3,18 +3,32 @@
 import { useEffect, useRef, useState } from "react";
 import { Mark } from "@/components/Mark";
 import { formatTime, type ChatMessage } from "@/lib/game";
+import type { ChatPin } from "@/lib/types";
+import type { OwnerData } from "@/hooks/useServerTable";
 
 export function ChatPanel({
   messages,
   seated,
   onSend,
   error,
+  isOwner = false,
+  ownerData = null,
+  pin = null,
+  onMod,
 }: {
   messages: ChatMessage[];
   seated: boolean;
   onSend: (text: string) => void | Promise<void>;
   error?: string | null;
+  isOwner?: boolean;
+  ownerData?: OwnerData | null;
+  pin?: ChatPin | null;
+  onMod?: (body: Record<string, unknown>) => void | Promise<void>;
 }) {
+  const [menu, setMenu] = useState<string | null>(null);
+  const [desk, setDesk] = useState(false);
+  const failed = ownerData?.payouts.filter((p) => p.status === "failed").length ?? 0;
+  const problems = ownerData?.payouts.length ?? 0;
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [rules, setRules] = useState(false);
@@ -57,8 +71,54 @@ export function ChatPanel({
             <em>Room talk</em>
           </div>
         </div>
-        <span className="online"><i />Online</span>
+        {isOwner ? (
+          <button type="button" className={`owner-btn${desk ? " on" : ""}${failed ? " alert" : ""}`} aria-expanded={desk} onClick={() => setDesk((v) => !v)}>
+            Owner{problems > 0 && <b>{problems}</b>}
+          </button>
+        ) : (
+          <span className="online"><i />Online</span>
+        )}
       </header>
+
+      {isOwner && desk && (
+        <div className="owner-desk" role="region" aria-label="Owner tools">
+          <p className="od-h">Payouts</p>
+          {problems === 0 ? <p className="od-ok">No payout problems.</p> : (
+            <ul>
+              {ownerData!.payouts.slice(0, 8).map((p, i) => (
+                <li key={i} className={p.status === "failed" ? "bad" : ""}>
+                  <span>{p.label} · {p.player}</span>
+                  <em>{(p.lamports / 1e9).toFixed(4)} SOL · {p.status}</em>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="od-h">Muted</p>
+          {(ownerData?.mutes.length ?? 0) === 0 ? <p className="od-ok">Nobody is muted.</p> : (
+            <ul>
+              {ownerData!.mutes.map((m) => (
+                <li key={m.pid}><span>{m.name} · {m.minsLeft} min left</span><button type="button" onClick={() => void onMod?.({ action: "unmute", pid: m.pid })}>Unmute</button></li>
+              ))}
+            </ul>
+          )}
+          <p className="od-h">Banned from chat</p>
+          {(ownerData?.bans.length ?? 0) === 0 ? <p className="od-ok">Nobody is banned.</p> : (
+            <ul>
+              {ownerData!.bans.map((b) => (
+                <li key={b.pid}><span>{b.name}</span><button type="button" onClick={() => void onMod?.({ action: "unban", pid: b.pid })}>Unban</button></li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {pin && (
+        <div className={`chat-pin${pin.role === "owner" ? " owner" : ""}`}>
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M14 3l7 7-2 1-3-1-4 4v5l-2 2-3-6-6-3 2-2h5l4-4-1-3z" /></svg>
+          <div><b>{pin.name}{pin.role === "owner" ? " · OWNER" : ""}</b><p>{pin.text}</p></div>
+          {isOwner && <button type="button" onClick={() => void onMod?.({ action: "unpin" })} aria-label="Unpin">×</button>}
+        </div>
+      )}
 
       <div
         className="log"
@@ -79,13 +139,32 @@ export function ChatPanel({
           </div>
         )}
         {talks.map((message) => (
-            <div key={message.id} className={`msg${message.you ? " you" : ""}${message.id === "pending" ? " pending" : ""}`}>
+            <div key={message.id} className={`msg${message.you ? " you" : ""}${message.role === "owner" ? " owner" : ""}${message.id === "pending" ? " pending" : ""}`}>
               <Mark name={message.name} hue={message.hue ?? 30} size={34} pid={message.pid} src={message.pfp} />
               <div className="bubble">
                 <div className="meta">
-                  <b>{message.you ? `${message.name} · you` : message.name}</b>
+                  <b>
+                    {message.role === "owner" && <span className="owner-tag">Owner</span>}
+                    {message.you ? `${message.name} · you` : message.name}
+                  </b>
                   {message.at > 0 && <time>{formatTime(message.at)}</time>}
+                  {isOwner && message.rowId != null && message.pid && (
+                    <button type="button" className="mod-dot" aria-label="Moderate" aria-expanded={menu === message.id} onClick={() => setMenu(menu === message.id ? null : message.id)}>⋯</button>
+                  )}
                 </div>
+                {isOwner && menu === message.id && message.rowId != null && message.pid && (
+                  <div className="mod-menu">
+                    <button type="button" onClick={() => { void onMod?.({ action: "pin", id: message.rowId }); setMenu(null); }}>Pin</button>
+                    {!message.you && message.role !== "owner" && (
+                      <>
+                        <button type="button" onClick={() => { void onMod?.({ action: "mute", pid: message.pid, minutes: 10 }); setMenu(null); }}>Mute 10m</button>
+                        <button type="button" onClick={() => { void onMod?.({ action: "mute", pid: message.pid, minutes: 60 }); setMenu(null); }}>Mute 1h</button>
+                        <button type="button" onClick={() => { void onMod?.({ action: "mute", pid: message.pid, minutes: 1440 }); setMenu(null); }}>Mute 24h</button>
+                        <button type="button" className="danger" onClick={() => { void onMod?.({ action: "ban", pid: message.pid }); setMenu(null); }}>Ban from chat</button>
+                      </>
+                    )}
+                  </div>
+                )}
                 <p>{message.text}</p>
               </div>
             </div>

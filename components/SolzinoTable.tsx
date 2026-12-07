@@ -89,9 +89,12 @@ export function SolzinoTable() {
           </span>
           <span className="wordmark"><span>SOL</span><span className="zino">ZINO</span></span>
         </div>
-        <ChatPanel messages={table.messages} seated={table.seated} onSend={table.sendChat} error={table.chatError} />
+        <ChatPanel messages={table.messages} seated={table.seated} onSend={table.sendChat} error={table.chatError} isOwner={table.isOwner} ownerData={table.ownerData} pin={table.chatPin} onMod={table.modChat} />
       </aside>
       <div className="main">
+        {table.maintenance && (
+          <div className="maint-bar" role="status">Under maintenance. Betting, joining and tips are paused, and nothing will be charged.</div>
+        )}
         <header className="top">
           <nav className="navtabs" aria-label="Games">
             <button type="button" className={tab === "jackpot" ? "on" : ""} aria-current={tab === "jackpot" ? "page" : undefined} onClick={() => go("jackpot")}>

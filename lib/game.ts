@@ -48,6 +48,9 @@ export type ChatMessage = {
   at: number;
   pid?: string;
   pfp?: string | null;
+  role?: "owner" | null;
+  /** Server chat row id, for moderation. */
+  rowId?: number;
   replyTo?: string | null;
   replyName?: string | null;
   replyText?: string | null;

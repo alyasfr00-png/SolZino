@@ -9,6 +9,12 @@ import type { PublicBet, ServerState, Spin, WinInfo } from "@/lib/types";
 
 const L = 1e9;
 
+export type OwnerData = {
+  payouts: { game: string; label: string; player: string; lamports: number; status: string; error: string | null }[];
+  mutes: { pid: string; name: string; minsLeft: number; reason: string }[];
+  bans: { pid: string; name: string; reason: string }[];
+};
+
 function seatsFrom(bets: PublicBet[], mePid: string | null): Seat[] {
   const map = new Map<string, Seat>();
   for (const b of bets) {
@@ -135,7 +141,7 @@ export function useServerTable() {
   // Build the visible chat list: system intro + live server messages.
   const messages: ChatMessage[] = useMemo(() => {
     const meId = mePid;
-    const live = (srv?.chat ?? []).map((c) => ({
+    const live: ChatMessage[] = (srv?.chat ?? []).map((c) => ({
       id: `c${c.id}`,
       kind: "talk" as const,
       name: c.name,
@@ -145,6 +151,8 @@ export function useServerTable() {
       at: c.at,
       pid: c.pid,
       pfp: c.pfp ?? null,
+      role: c.role ?? null,
+      rowId: c.id,
     }));
     if (pendingChat && meId) {
       const me = srv?.me;
@@ -158,6 +166,7 @@ export function useServerTable() {
         at: pendingAt.current,
         pid: meId,
         pfp: me?.pfp ?? null,
+        role: me?.isOwner ? "owner" : null,
       });
     }
     return live;
@@ -179,6 +188,27 @@ export function useServerTable() {
       setPendingChat(null);
     }
   }, [refresh]);
+
+  const isOwner = Boolean(srv?.me?.isOwner);
+  const [ownerData, setOwnerData] = useState<OwnerData | null>(null);
+  const loadOwner = useCallback(async () => {
+    try { setOwnerData(await api<OwnerData>("/api/owner")); } catch { /* not the owner, or offline */ }
+  }, []);
+  useEffect(() => {
+    if (!isOwner) return;
+    const first = window.setTimeout(loadOwner, 0);
+    const t = window.setInterval(loadOwner, 20_000);
+    return () => { window.clearTimeout(first); window.clearInterval(t); };
+  }, [isOwner, loadOwner]);
+  const modChat = useCallback(async (body: Record<string, unknown>) => {
+    setChatError(null);
+    try {
+      await api("/api/chat", { method: "POST", body });
+      await Promise.all([refresh(), loadOwner()]);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "Could not do that.");
+    }
+  }, [refresh, loadOwner]);
 
   const placeBet = useCallback(async (raw: string) => {
     const sol = Number(raw);
@@ -206,7 +236,7 @@ export function useServerTable() {
   }, [refresh]);
 
   return {
-    messages, sendChat, chatError, seated: Boolean(mePid), seatOpen, setSeatOpen,
+    messages, sendChat, chatError, isOwner, ownerData: isOwner ? ownerData : null, modChat, chatPin: srv?.chatPin ?? null, maintenance: Boolean(srv?.maintenance), seated: Boolean(mePid), seatOpen, setSeatOpen,
     round: srv?.round.id ?? 0, phase, remainMs, running: endsAt != null, pot,
     yourWager: me?.wager ?? 0, yourChance: me && pot > 0 ? me.wager / pot : 0,
     seats, spotlight: srv?.result?.winnerPid ?? null, spin, result: srv?.result ?? null, banner,

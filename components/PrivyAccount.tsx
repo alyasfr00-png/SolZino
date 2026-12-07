@@ -14,6 +14,7 @@ import { WalletModal } from "@/components/WalletModal";
 import { api, setTokenGetter } from "@/lib/api-client";
 import { setPayBet, type PayTarget } from "@/lib/pay-bet";
 import { setPayTip } from "@/lib/pay-tip";
+import { assertOpen } from "@/lib/maintenance";
 import { TransactionList } from "@/components/TransactionList";
 import { TipInbox } from "@/components/TipInbox";
 import { savePfp, shrinkPfp } from "@/lib/pfp";
@@ -230,6 +231,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
   // Privy wallet IS the player balance: bets send SOL from it; wins pay back to it.
   const payBetFromWallet = useCallback(
     async (sol: number, target?: PayTarget): Promise<unknown> => {
+      await assertOpen();
       const s = getSession();
       const betLamports = Math.round(sol * LAMPORTS_PER_SOL);
       // An armed tip voucher covers part of the stake, for the jackpot and for blackjack.
@@ -298,6 +300,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
 
   const payTipFromWallet = useCallback(
     async (pid: string, sol: number) => {
+      await assertOpen();
       const s = getSession();
       if (!wallet || !s.house) throw new Error("Wallet is still loading. Try again in a moment.");
       const lamports = Math.round(sol * LAMPORTS_PER_SOL);

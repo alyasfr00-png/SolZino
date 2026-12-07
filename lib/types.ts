@@ -66,7 +66,12 @@ export type ChatLine = {
   replyName?: string | null;
   replyText?: string | null;
   pfp?: string | null;
+  /** "owner" for the site owner's messages. */
+  role?: "owner" | null;
 };
+
+/** The message the owner pinned to the top of chat. */
+export type ChatPin = { id: number; pid: string; name: string; text: string; at: number; role?: "owner" | null };
 
 export type ServerState = {
   now: number;
@@ -108,9 +113,11 @@ export type ServerState = {
     payoutSig: string | null;
   } | null;
   proof: Proof | null;
+  maintenance: boolean;
+  chatPin: ChatPin | null;
   lastWin: WinInfo | null;
   luckiest: WinInfo | null;
-  me: { pid: string; name: string; hue: number; balance: number; tipBalance: number; playthrough: number; depositCode: string; wallet: string | null; needsUsername: boolean; pfp: string | null; notices: Notice[] } | null;
+  me: { pid: string; name: string; hue: number; balance: number; tipBalance: number; playthrough: number; depositCode: string; wallet: string | null; needsUsername: boolean; pfp: string | null; isOwner: boolean; notices: Notice[] } | null;
   /** Recent live chat messages (newest last). */
   chat: ChatLine[];
 };

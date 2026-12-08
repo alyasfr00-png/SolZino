@@ -155,6 +155,7 @@ export function ChatPanel({
                 {isOwner && menu === message.id && message.rowId != null && message.pid && (
                   <div className="mod-menu">
                     <button type="button" onClick={() => { void onMod?.({ action: "pin", id: message.rowId }); setMenu(null); }}>Pin</button>
+                    <button type="button" className="danger" onClick={() => { void onMod?.({ action: "delete", id: message.rowId }); setMenu(null); }}>Delete</button>
                     {!message.you && message.role !== "owner" && (
                       <>
                         <button type="button" onClick={() => { void onMod?.({ action: "mute", pid: message.pid, minutes: 10 }); setMenu(null); }}>Mute 10m</button>

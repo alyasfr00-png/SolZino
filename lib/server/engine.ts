@@ -867,6 +867,16 @@ export function banChat(pid: string, reason = "") {
 }
 export const unbanChat = (pid: string) => void run("DELETE FROM chat_bans WHERE pid = ?", String(pid ?? "").trim());
 
+/** Remove one chat message. If it was the pinned one, the pin goes too. */
+export function deleteChat(id: number) {
+  if (!Number.isSafeInteger(id)) throw new ApiError("Pick a message.");
+  const pin = one<{ value: string }>("SELECT value FROM settings WHERE key = 'chat_pin'");
+  run("DELETE FROM chat WHERE id = ?", id);
+  if (pin) {
+    try { if ((JSON.parse(pin.value) as { id?: number }).id === id) unpinChat(); } catch { /* ignore */ }
+  }
+}
+
 export function getChatPin(): ChatPin | null {
   const row = one<{ value: string }>("SELECT value FROM settings WHERE key = 'chat_pin'");
   if (!row) return null;

@@ -972,3 +972,8 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .rw-board .pz{min-width:70px;text-align:right;font-weight:700;color:#f6c768;font-size:13px}
 .rw-empty{color:var(--muted);text-align:center;padding:24px 0}
 @media (max-width:640px){.rw-podium{grid-template-columns:1fr}.rw-place.p1{order:-1}.rw-timer{align-items:flex-start}}
+
+/* ---------- jackpot reel: 3D drum (driven by --d / --a from lib/reel3d.ts) ---------- */
+.reel{perspective:900px;perspective-origin:50% 45%}
+.track .card{rotate:y calc(var(--d,0) * 38deg);translate:calc(var(--d,0) * var(--a,0) * -22px) 0 calc(var(--a,0) * var(--a,0) * -170px);backface-visibility:hidden;will-change:rotate,translate}
+.track .card:not(.on)::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:#020107;opacity:calc(var(--a,0) * .55)}

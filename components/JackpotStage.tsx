@@ -10,6 +10,7 @@ import {
 } from "@/lib/game";
 import { holdBalance, releaseBalance } from "@/lib/balanceHold";
 import { useSession } from "@/lib/session";
+import { useReel3D } from "@/lib/reel3d";
 import { beginSpin, cancelSpin, CARD, clearSpinPose, offsetFor, pitchOf, setActiveCard, STEP } from "@/lib/reelAnim";
 import { buzzer, chime, countdown, lose, placeSoft, reelLand, reelPass, settle, unlockAudio } from "@/lib/sound";
 import type { ServerState, Spin } from "@/lib/types";
@@ -71,6 +72,7 @@ export function JackpotStage({
   const reelRef = useRef<HTMLDivElement>(null);
   const flashRef = useRef<HTMLSpanElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
+  useReel3D(reelRef, trackRef);
   const idlePx = useRef(0);
   const spinData = useRef<Spin | null>(spin);
 

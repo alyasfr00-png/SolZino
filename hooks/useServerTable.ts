@@ -153,6 +153,9 @@ export function useServerTable() {
       pfp: c.pfp ?? null,
       role: c.role ?? null,
       rowId: c.id,
+      replyTo: c.replyTo != null ? String(c.replyTo) : null,
+      replyName: c.replyName ?? null,
+      replyText: c.replyText ?? null,
     }));
     if (pendingChat && meId) {
       const me = srv?.me;
@@ -172,7 +175,7 @@ export function useServerTable() {
     return live;
   }, [srv?.chat, srv?.me, mePid, pendingChat]);
 
-  const sendChat = useCallback(async (text: string) => {
+  const sendChat = useCallback(async (text: string, replyTo?: number | null) => {
     const clean = text.replace(/\s+/g, " ").trim().slice(0, 180);
     if (!getSession().pid) return void setSeatOpen(true);
     if (!clean) return;
@@ -180,7 +183,7 @@ export function useServerTable() {
     pendingAt.current = Date.now();
     setPendingChat(clean);
     try {
-      await api("/api/chat", { method: "POST", body: { text: clean } });
+      await api("/api/chat", { method: "POST", body: replyTo ? { text: clean, replyTo } : { text: clean } });
       await refresh();
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "Could not send message.");

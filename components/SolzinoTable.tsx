@@ -5,6 +5,7 @@ import { BlackjackToasts } from "@/components/BlackjackToasts";
 import { BlackjackLobby } from "@/components/BlackjackLobby";
 import { CoinChip } from "@/components/Coin";
 import { CoinflipLobby } from "@/components/CoinflipLobby";
+import { RewardsPage } from "@/components/RewardsPage";
 import { ChatPanel } from "@/components/ChatPanel";
 import { LogoMark } from "@/components/LogoMark";
 import { FairPanel } from "@/components/FairPanel";
@@ -18,7 +19,7 @@ import { WinnerRail } from "@/components/WinnerRail";
 import { useServerTable } from "@/hooks/useServerTable";
 import { setSoundEnabled, tick, unlockAudio } from "@/lib/sound";
 
-type Tab = "jackpot" | "blackjack" | "coinflip";
+type Tab = "jackpot" | "blackjack" | "coinflip" | "rewards";
 const HAS_PRIVY = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID);
 
 export function SolzinoTable() {
@@ -29,7 +30,10 @@ export function SolzinoTable() {
   const [tab, setTab] = useState<Tab>("jackpot");
 
   useEffect(() => {
-    const read = () => setTab(window.location.hash === "#blackjack" ? "blackjack" : window.location.hash === "#coinflip" ? "coinflip" : "jackpot");
+    const read = () => {
+      const h = window.location.hash.slice(1);
+      setTab(h === "blackjack" || h === "coinflip" || h === "rewards" ? h : "jackpot");
+    };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
@@ -106,11 +110,16 @@ export function SolzinoTable() {
             <button type="button" className={tab === "coinflip" ? "on" : ""} aria-current={tab === "coinflip" ? "page" : undefined} onClick={() => go("coinflip")}>
               <CoinChip side="heads" size={20} />Coinflip
             </button>
+            <button type="button" className={`rw-tab${tab === "rewards" ? " on" : ""}`} aria-current={tab === "rewards" ? "page" : undefined} onClick={() => go("rewards")}>
+              <svg viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.900V17h3v2H8v-2h3v-2.100A5 5 0 0 1 8.300 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.700zm10 0v2.700A2 2 0 0 0 18 8V7z" /></svg>Rewards
+            </button>
           </nav>
           {HAS_PRIVY ? <PrivyAccount>{soundButton}</PrivyAccount> : <NoPrivy>{soundButton}</NoPrivy>}
         </header>
         {tab === "blackjack" ? (
           <div className="content bj-content"><BlackjackLobby key={bjOpen.key} initialOpen={bjOpen.id} /></div>
+        ) : tab === "rewards" ? (
+          <div className="content bj-content"><RewardsPage /></div>
         ) : tab === "coinflip" ? (
           <div className="content bj-content"><CoinflipLobby key={cfOpen.key} initialOpen={cfOpen.id} /></div>
         ) : (

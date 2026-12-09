@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/server/config";
 import { adminStats, banChat, banUser, getChatPin, isMaintenance, listBans, muteChat, payoutIssues, retryPayout, setMaintenance, unbanChat, unbanUser, unmuteChat, unpinChat } from "@/lib/server/engine";
 import { ownerOverview } from "@/lib/server/owner";
 import { readJson, respond } from "@/lib/server/http";
+import { getRewardSettings, setRewardSettings } from "@/lib/server/rewards";
 
 const fails = new Map<string, { n: number; until: number }>();
 
@@ -29,7 +30,7 @@ export function GET(req: Request) {
     let houseLamports: number | null = null;
     try { houseLamports = await chain.houseLamports(); } catch { houseLamports = null; }
     const o = ownerOverview();
-    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), problems: o.payouts, chatMutes: o.mutes, chatBans: o.bans, pin: getChatPin(), houseLamports, houseAddress: chain.houseAddress() };
+    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), problems: o.payouts, chatMutes: o.mutes, chatBans: o.bans, pin: getChatPin(), houseLamports, houseAddress: chain.houseAddress(), rewards: getRewardSettings() };
   });
 }
 
@@ -57,6 +58,12 @@ export function POST(req: Request) {
     if (action === "chat-ban") { banChat(String(body.pid ?? ""), String(body.reason ?? "")); return { ok: true }; }
     if (action === "chat-unban") { unbanChat(String(body.pid ?? "")); return { ok: true }; }
     if (action === "chat-unpin") { unpinChat(); return { ok: true }; }
+    if (action === "rewards") {
+      return { ok: true, rewards: setRewardSettings({ prizes: body.prizes, days: body.days, startAt: body.startAt }) };
+    }
+    if (action === "rewards-restart") {
+      return { ok: true, rewards: setRewardSettings({ startAt: Date.now() }) };
+    }
     if (action === "retry-payout") {
       const roundId = Number(body.roundId);
       if (!Number.isInteger(roundId)) throw new ApiError("Missing round.");

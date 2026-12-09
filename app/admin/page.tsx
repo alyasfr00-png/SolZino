@@ -26,6 +26,7 @@ type Stats = {
   pin: { name: string; text: string } | null;
   houseLamports: number | null;
   houseAddress: string | null;
+  rewards: { prizes: [string, string, string]; days: number; startAt: number };
 };
 
 const L = 1e9;
@@ -38,6 +39,8 @@ export default function AdminPage() {
   const [banReason, setBanReason] = useState("");
   const [chatPid, setChatPid] = useState("");
   const [chatMins, setChatMins] = useState(10);
+  const [rw, setRw] = useState<{ prizes: [string, string, string]; days: string; start: string } | null>(null);
+  const [rwSaved, setRwSaved] = useState(false);
 
   async function load(k = key) {
     setErr(null);
@@ -45,6 +48,11 @@ export default function AdminPage() {
     const data = await res.json();
     if (!res.ok) return setErr(data.error ?? "Failed");
     setStats(data);
+    if (data.rewards) {
+      const d = new Date(data.rewards.startAt);
+      const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+      setRw({ prizes: data.rewards.prizes, days: String(data.rewards.days), start: local });
+    }
   }
 
   async function act(body: Record<string, unknown>) {
@@ -90,6 +98,40 @@ export default function AdminPage() {
         <Stat label="Payout problems" value={String(stats.problems.length)} /><Stat label="Failed payouts" value={String(stats.problems.filter((p) => p.status === "failed").length)} />
         <Stat label="House wallet" value={stats.houseLamports == null ? "unknown" : `${(stats.houseLamports / L).toFixed(4)} SOL`} />
       </div>
+
+      {rw && (
+        <section style={{ marginBottom: 32 }}>
+          <h2>Rewards (wager race)</h2>
+          <p style={{ color: "#9a92ba" }}>Top 3 by total wagered in each period win these prizes. Periods repeat back to back from the start time. Prizes are shown on the Rewards page; you pay them out yourself.</p>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setRwSaved(false);
+              await act({ action: "rewards", prizes: rw.prizes, days: Number(rw.days), startAt: new Date(rw.start).getTime() });
+              setRwSaved(true);
+            }}
+            style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end", marginTop: 12 }}
+          >
+            {(["1st prize", "2nd prize", "3rd prize"] as const).map((label, i) => (
+              <label key={label} style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "#9a92ba" }}>
+                {label}
+                <input value={rw.prizes[i]} onChange={(e) => { const prizes = [...rw.prizes] as [string, string, string]; prizes[i] = e.target.value; setRw({ ...rw, prizes }); }} placeholder="e.g. 1 SOL" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff", width: 140 }} />
+              </label>
+            ))}
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "#9a92ba" }}>
+              Period length (days)
+              <input type="number" min="0.05" step="any" value={rw.days} onChange={(e) => setRw({ ...rw, days: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff", width: 120 }} />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "#9a92ba" }}>
+              Start time (your local time)
+              <input type="datetime-local" value={rw.start} onChange={(e) => setRw({ ...rw, start: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+            </label>
+            <button type="submit" style={{ padding: "10px 16px", borderRadius: 8, background: "#7c5cff", color: "#fff", border: 0, fontWeight: 700 }}>Save</button>
+            <button type="button" onClick={() => { if (confirm("Start a new period now? The current leaderboard resets.")) void act({ action: "rewards-restart" }); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#2a2150", color: "#fff", border: "1px solid #444", fontWeight: 700 }}>Restart period now</button>
+            {rwSaved && <span style={{ color: "#3fe0a0" }}>Saved</span>}
+          </form>
+        </section>
+      )}
 
       <section style={{ marginBottom: 32 }}>
         <h2>Payouts</h2>

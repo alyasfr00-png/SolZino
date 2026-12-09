@@ -18,7 +18,7 @@ export function ChatPanel({
 }: {
   messages: ChatMessage[];
   seated: boolean;
-  onSend: (text: string) => void | Promise<void>;
+  onSend: (text: string, replyTo?: number | null) => void | Promise<void>;
   error?: string | null;
   isOwner?: boolean;
   ownerData?: OwnerData | null;
@@ -32,6 +32,8 @@ export function ChatPanel({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [rules, setRules] = useState(false);
+  const [replying, setReplying] = useState<{ id: number; name: string; text: string } | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
 
@@ -48,10 +50,12 @@ export function ChatPanel({
       onSend(text);
       return;
     }
+    const replyTo = replying?.id ?? null;
     setSending(true);
     setDraft("");
+    setReplying(null);
     try {
-      await onSend(text);
+      await onSend(text, replyTo);
     } finally {
       setSending(false);
     }
@@ -148,6 +152,18 @@ export function ChatPanel({
                     {message.you ? `${message.name} · you` : message.name}
                   </b>
                   {message.at > 0 && <time>{formatTime(message.at)}</time>}
+                  {seated && message.rowId != null && (
+                    <button
+                      type="button"
+                      className="reply-btn"
+                      aria-label={`Reply to ${message.name}`}
+                      title="Reply"
+                      onClick={() => { setReplying({ id: message.rowId!, name: message.name, text: message.text }); inputRef.current?.focus(); }}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z" /></svg>
+                      Reply
+                    </button>
+                  )}
                   {isOwner && message.rowId != null && message.pid && (
                     <button type="button" className="mod-dot" aria-label="Moderate" aria-expanded={menu === message.id} onClick={() => setMenu(menu === message.id ? null : message.id)}>⋯</button>
                   )}
@@ -165,6 +181,9 @@ export function ChatPanel({
                       </>
                     )}
                   </div>
+                )}
+                {message.replyName && (
+                  <div className="reply-quote"><b>@{message.replyName}</b> {message.replyText}</div>
                 )}
                 <p>{message.text}</p>
               </div>
@@ -189,6 +208,13 @@ export function ChatPanel({
         </button>
       </div>
 
+      {replying && (
+        <div className="reply-bar">
+          <div><span>Replying to <b>{replying.name}</b></span><p>{replying.text}</p></div>
+          <button type="button" aria-label="Cancel reply" onClick={() => setReplying(null)}>×</button>
+        </div>
+      )}
+
       <form
         className="cf"
         onSubmit={(event) => {
@@ -197,6 +223,7 @@ export function ChatPanel({
         }}
       >
         <input
+          ref={inputRef}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           placeholder={seated ? "Type a message…" : "Sign in to chat"}

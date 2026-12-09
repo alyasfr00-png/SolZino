@@ -9,37 +9,43 @@ export function CoinFace({ side }: { side: Side }) {
   const gold = side === "tails";
   const id = gold ? "cg" : "cp";
   const c = gold
-    ? { rim: "#7a4f16", rim2: "#c78a2c", seg: "#ffd77a", seg2: "#f0b24a", disc: "#2b2024", discHi: "#4a3a3c", line: "#e8b155", mark: "#f6c768" }
-    : { rim: "#2c1486", rim2: "#5a38d6", seg: "#c8b6ff", seg2: "#9a7cf5", disc: "#271063", discHi: "#3d1f9c", line: "#8f72ff", mark: "#8a63ff" };
+    ? { rimA: "#f0b24a", rimB: "#8a5518", seg: "#f6b83c", seg2: "#e69a24", dark: "#5a3d16", dark2: "#3d2a0f", disc: "#33232a", discHi: "#3a2628", line: "#d9962e", mark: "#f2a82f", mark2: "#e89a22", glow: "#f5a623" }
+    : { rimA: "#5a38d6", rimB: "#2a1478", seg: "#8a63ff", seg2: "#6c45e6", dark: "#22124f", dark2: "#1a0d3f", disc: "#1c0f48", discHi: "#241458", line: "#6d45f0", mark: "#8f6bff", mark2: "#6a42ea", glow: "#6d45f0" };
+  const ring = (r1: number, r2: number, a1: number, a2: number) => {
+    const p = (r: number, a: number) => `${(100 + r * Math.sin((a * Math.PI) / 180)).toFixed(2)} ${(100 - r * Math.cos((a * Math.PI) / 180)).toFixed(2)}`;
+    return `M${p(r2, a1)}A${r2} ${r2} 0 0 1 ${p(r2, a2)}L${p(r1, a2)}A${r1} ${r1} 0 0 0 ${p(r1, a1)}Z`;
+  };
   return (
     <svg viewBox="0 0 200 200" aria-hidden className="cf-svg">
       <defs>
-        <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c.rim2} /><stop offset="1" stopColor={c.rim} /></linearGradient>
+        <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c.rimA} /><stop offset="1" stopColor={c.rimB} /></linearGradient>
         <linearGradient id={`${id}-seg`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.seg} /><stop offset="1" stopColor={c.seg2} /></linearGradient>
-        <radialGradient id={`${id}-disc`} cx=".35" cy=".3" r=".9"><stop offset="0" stopColor={c.discHi} /><stop offset="1" stopColor={c.disc} /></radialGradient>
-        <linearGradient id={`${id}-mark`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={gold ? "#ffe3a0" : "#b9a1ff"} /><stop offset="1" stopColor={c.mark} /></linearGradient>
+        <linearGradient id={`${id}-dk`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c.dark} /><stop offset="1" stopColor={c.dark2} /></linearGradient>
+        <radialGradient id={`${id}-disc`} cx=".4" cy=".3" r=".9"><stop offset="0" stopColor={c.discHi} /><stop offset="1" stopColor={c.disc} /></radialGradient>
+        <linearGradient id={`${id}-mark`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.mark} /><stop offset="1" stopColor={c.mark2} /></linearGradient>
       </defs>
-      <circle cx="100" cy="100" r="98" fill="#0a0418" opacity=".55" />
+      <circle cx="100" cy="100" r="98" fill={c.glow} opacity=".18" />
       <circle cx="100" cy="100" r="96" fill={`url(#${id}-rim)`} />
+      <circle cx="100" cy="100" r="93.500" fill="#1a0e08" opacity={gold ? 0.9 : 0.6} />
+      <path d={ring(60, 92.500, 0, 360 - 0.01)} fill={`url(#${id}-dk)`} />
       {SEGS.map((a) => (
-        <rect key={a} x="78" y="6" width="44" height="26" rx="5" fill={`url(#${id}-seg)`} transform={`rotate(${a} 100 100)`} stroke="rgba(0,0,0,.25)" strokeWidth="1" />
+        <path key={a} d={ring(62, 90, a - 13, a + 13)} fill={`url(#${id}-seg)`} stroke="rgba(0,0,0,.35)" strokeWidth="1" strokeLinejoin="round" />
       ))}
-      <circle cx="100" cy="100" r="68" fill="rgba(0,0,0,.35)" />
-      <circle cx="100" cy="100" r="64" fill={`url(#${id}-disc)`} stroke={c.line} strokeOpacity=".7" strokeWidth="2" />
+      <circle cx="100" cy="100" r="61" fill="#120a0a" opacity=".85" />
+      <circle cx="100" cy="100" r="58.500" fill={`url(#${id}-disc)`} stroke={c.line} strokeWidth="2.200" />
       {gold ? (
         <g fill={`url(#${id}-mark)`}>
-          <path d="M66 126L57 84L82 104L100 68L118 104L143 84L134 126Z" />
-          <circle cx="57" cy="82" r="7" /><circle cx="100" cy="64" r="7.500" /><circle cx="143" cy="82" r="7" />
-          <rect x="66" y="132" width="68" height="10" rx="2.500" />
+          <polygon points="63.8,86.6 85.2,100 100.6,73.9 116.9,99.4 138,86.6 135,119.3 69.4,119.3" />
+          <circle cx="61.400" cy="80.700" r="6.500" /><circle cx="100.600" cy="68.200" r="6.700" /><circle cx="139.500" cy="80.700" r="6.500" />
+          <rect x="70.300" y="124.400" width="60.900" height="9.800" rx="1.500" />
         </g>
       ) : (
-        <g transform="translate(100 100) scale(.78) skewX(-20) translate(-50 -50)">
-          <path d="M84 25H36L24 41L72 55L62 76H14" fill="none" stroke={`url(#${id}-mark)`} strokeWidth="15" strokeLinecap="butt" strokeLinejoin="miter" strokeMiterlimit="4" />
+        <g fill={`url(#${id}-mark)`} stroke={`url(#${id}-mark)`} strokeWidth="1" strokeLinejoin="miter">
+          <polygon points="89.6,70.6 142.2,69.1 134.5,82.2 105.9,83.1 136.2,97.0 103.6,112.5 63.8,126.7 73.3,112.8 105.3,111.9 69.1,97.0" />
         </g>
       )}
-      <circle cx="100" cy="100" r="95" fill="none" stroke="#fff" strokeOpacity=".28" strokeWidth="1.5" />
-      <circle cx="100" cy="100" r="66" fill="none" stroke="#000" strokeOpacity=".35" strokeWidth="3" />
-      <ellipse cx="72" cy="48" rx="46" ry="17" fill="#fff" opacity=".14" transform="rotate(-30 72 52)" />
+      <circle cx="100" cy="100" r="95.500" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="1" />
+      <ellipse cx="72" cy="48" rx="46" ry="17" fill="#fff" opacity=".07" transform="rotate(-30 72 52)" />
     </svg>
   );
 }

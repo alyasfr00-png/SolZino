@@ -4,13 +4,13 @@ import type { Side } from "@/lib/coinflipFair";
 
 const SEGS = [0, 60, 120, 180, 240, 300];
 
-/** One face of the chip: purple with the Solzino S (heads) or gold with a crown (tails). */
+/** One face of the chip: purple with the Solzino S (heads) or gold with a crown (tails). Flat, matte colors. */
 export function CoinFace({ side }: { side: Side }) {
   const gold = side === "tails";
   const id = gold ? "cg" : "cp";
   const c = gold
-    ? { rimA: "#f0b24a", rimB: "#8a5518", seg: "#f6b83c", seg2: "#e69a24", dark: "#5a3d16", dark2: "#3d2a0f", disc: "#33232a", discHi: "#3a2628", line: "#d9962e", mark: "#f2a82f", mark2: "#e89a22", glow: "#f5a623" }
-    : { rimA: "#5a38d6", rimB: "#2a1478", seg: "#8a63ff", seg2: "#6c45e6", dark: "#22124f", dark2: "#1a0d3f", disc: "#1c0f48", discHi: "#241458", line: "#6d45f0", mark: "#8f6bff", mark2: "#6a42ea", glow: "#6d45f0" };
+    ? { rimA: "#e0a03a", rimB: "#9a5e1c", gap: "#1c1208", dark: "#55391a", dark2: "#4a3216", tile: "#f4b23c", tile2: "#eaa52f", tileEdge: "#a8691f", disc: "#2f2024", line: "#c98a2e", mark: "#f2ad35", mark2: "#e9a02c" }
+    : { rimA: "#4a2aa8", rimB: "#241266", gap: "#120a30", dark: "#24144f", dark2: "#1f1146", tile: "#875cf6", tile2: "#7449ec", tileEdge: "#4a2aa8", disc: "#1d1048", line: "#6a3fe6", mark: "#9670ff", mark2: "#7046ea" };
   const ring = (r1: number, r2: number, a1: number, a2: number) => {
     const p = (r: number, a: number) => `${(100 + r * Math.sin((a * Math.PI) / 180)).toFixed(2)} ${(100 - r * Math.cos((a * Math.PI) / 180)).toFixed(2)}`;
     return `M${p(r2, a1)}A${r2} ${r2} 0 0 1 ${p(r2, a2)}L${p(r1, a2)}A${r1} ${r1} 0 0 0 ${p(r1, a1)}Z`;
@@ -18,34 +18,29 @@ export function CoinFace({ side }: { side: Side }) {
   return (
     <svg viewBox="0 0 200 200" aria-hidden className="cf-svg">
       <defs>
-        <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c.rimA} /><stop offset="1" stopColor={c.rimB} /></linearGradient>
-        <linearGradient id={`${id}-seg`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.seg} /><stop offset="1" stopColor={c.seg2} /></linearGradient>
-        <linearGradient id={`${id}-dk`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={c.dark} /><stop offset="1" stopColor={c.dark2} /></linearGradient>
-        <radialGradient id={`${id}-disc`} cx=".4" cy=".3" r=".9"><stop offset="0" stopColor={c.discHi} /><stop offset="1" stopColor={c.disc} /></radialGradient>
+        <linearGradient id={`${id}-rim`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.rimA} /><stop offset="1" stopColor={c.rimB} /></linearGradient>
+        <linearGradient id={`${id}-tile`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.tile} /><stop offset="1" stopColor={c.tile2} /></linearGradient>
         <linearGradient id={`${id}-mark`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c.mark} /><stop offset="1" stopColor={c.mark2} /></linearGradient>
       </defs>
-      <circle cx="100" cy="100" r="98" fill={c.glow} opacity=".18" />
-      <circle cx="100" cy="100" r="96" fill={`url(#${id}-rim)`} />
-      <circle cx="100" cy="100" r="93.500" fill="#1a0e08" opacity={gold ? 0.9 : 0.6} />
-      <path d={ring(60, 92.500, 0, 360 - 0.01)} fill={`url(#${id}-dk)`} />
+      <circle cx="100" cy="100" r="97" fill={`url(#${id}-rim)`} />
+      <circle cx="100" cy="100" r="93" fill={c.gap} />
       {SEGS.map((a) => (
-        <path key={a} d={ring(62, 90, a - 13, a + 13)} fill={`url(#${id}-seg)`} stroke="rgba(0,0,0,.35)" strokeWidth="1" strokeLinejoin="round" />
+        <path key={`d${a}`} d={ring(61, 91, a + 16, a + 44)} fill={a % 120 === 0 ? c.dark : c.dark2} />
       ))}
-      <circle cx="100" cy="100" r="61" fill="#120a0a" opacity=".85" />
-      <circle cx="100" cy="100" r="58.500" fill={`url(#${id}-disc)`} stroke={c.line} strokeWidth="2.200" />
+      {SEGS.map((a) => (
+        <path key={a} d={ring(62, 90, a - 14, a + 14)} fill={`url(#${id}-tile)`} stroke={c.tileEdge} strokeWidth="1" strokeLinejoin="round" />
+      ))}
+      <circle cx="100" cy="100" r="59" fill={c.gap} />
+      <circle cx="100" cy="100" r="56" fill={c.disc} stroke={c.line} strokeWidth="2.500" />
       {gold ? (
         <g fill={`url(#${id}-mark)`}>
-          <polygon points="63.8,86.6 85.2,100 100.6,73.9 116.9,99.4 138,86.6 135,119.3 69.4,119.3" />
-          <circle cx="61.400" cy="80.700" r="6.500" /><circle cx="100.600" cy="68.200" r="6.700" /><circle cx="139.500" cy="80.700" r="6.500" />
-          <rect x="70.300" y="124.400" width="60.900" height="9.800" rx="1.500" />
+          <polygon points="66,86 85,101 100.5,73 116,101 135,86 131,117 70,117" />
+          <circle cx="63" cy="83" r="6.500" /><circle cx="100.500" cy="69" r="6.800" /><circle cx="138" cy="83" r="6.500" />
+          <rect x="70" y="123" width="61" height="9.500" rx="1.200" />
         </g>
       ) : (
-        <g fill={`url(#${id}-mark)`} stroke={`url(#${id}-mark)`} strokeWidth="1" strokeLinejoin="miter">
-          <polygon points="89.6,70.6 142.2,69.1 134.5,82.2 105.9,83.1 136.2,97.0 103.6,112.5 63.8,126.7 73.3,112.8 105.3,111.9 69.1,97.0" />
-        </g>
+        <polygon fill={`url(#${id}-mark)`} points="85.5,70.4 141.5,70.4 133.4,82.6 98,82.6 94,88 136,88 116,126 64.6,126 72.7,113.3 104,113.3 110,104 66,104" />
       )}
-      <circle cx="100" cy="100" r="95.500" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="1" />
-      <ellipse cx="72" cy="48" rx="46" ry="17" fill="#fff" opacity=".07" transform="rotate(-30 72 52)" />
     </svg>
   );
 }
@@ -69,7 +64,7 @@ export function Coin3D({ size, innerRef }: { size: number; innerRef?: React.Ref<
 /** A flat chip for lists and badges. */
 export function CoinChip({ side, size = 40, dim = false }: { side: Side; size?: number; dim?: boolean }) {
   return (
-    <span className={`cf-chip${dim ? " dim" : ""}`} style={{ width: size, height: size }} title={side === "heads" ? "Heads (S)" : "Tails (crown)"}>
+    <span className={`cf-chip${dim ? " dim" : ""}`} style={{ width: size, height: size }} data-side={side} title={side === "heads" ? "Heads (S)" : "Tails (crown)"}>
       <CoinFace side={side} />
     </span>
   );

@@ -213,8 +213,8 @@ export default function AdminPage() {
 
       {stats.forceWin.enabled && (
         <section style={{ marginBottom: 32 }}>
-          <h2>Force next jackpot winner (test only)</h2>
-          <p style={{ color: "#9a92ba" }}>Test networks only. Pick a player in the current round; they win it instead of the drawn ticket, then this resets. Their fairness proof will not verify.</p>
+          <h2>Force next jackpot winner</h2>
+          <p style={{ color: "#9a92ba" }}>Pick a player in the current round; they win it instead of the drawn ticket, then this resets. Their fairness proof will not verify.</p>
           <p style={{ color: "#9a92ba" }}>Currently forced: {stats.forceWin.pid ?? "none"}</p>
           <select value={stats.forceWin.pid ?? ""} onChange={(ev) => act({ action: "force-win", pid: ev.target.value })} style={{ padding: 10, borderRadius: 8, background: "#111", color: "#fff", border: "1px solid #444" }}>
             <option value="">Off (normal draw)</option>

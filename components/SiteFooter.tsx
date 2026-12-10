@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { LogoMark } from "@/components/LogoMark";
+import { INFO_LINKS } from "@/components/info/InfoPage";
 
 const DISCORD = "https://discord.gg/NCJ6uyCUHH";
 const X = "https://x.com/SolZinoDotApp";
@@ -25,12 +27,18 @@ export function SiteFooter() {
           </svg>
         </a>
       </div>
+      <nav className="site-foot-links" aria-label="Legal and help">
+        {INFO_LINKS.map((l) => (
+          <Link key={l.href} href={l.href}>{l.label}</Link>
+        ))}
+      </nav>
       <p>
         Solzino is an on-chain Solana casino with two games. In the jackpot, every round is one pot and one winner, and your chance of winning is your share of the pot.
         In Blackjack you play one on one against another player for the same stake: highest hand without going over 21 wins, a bust waits for the other player to finish, and a tie refunds both stakes.
         Every round and every deck is provably fair, so anyone can check the result afterwards. Play from your wallet in seconds, use tip vouchers in either game, and winnings are paid straight to your wallet.
         Tip other players, watch the live winners, and track your wagered total and net profit on your profile, with a chart for each game.
       </p>
+      <p className="site-foot-risk">Gambling involves risk of loss. Play only with money you can afford to lose. 18+ only.</p>
     </footer>
   );
 }

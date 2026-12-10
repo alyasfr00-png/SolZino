@@ -160,11 +160,11 @@ async function settle(r: RoundRow, res: { slot: number; blockhash: string }) {
     bets.map((b) => ({ pid: b.pid, lamports: b.lamports })),
   );
 
-  // Test networks only: an admin-picked winner for the next round. Never applies on mainnet.
-  if (!IS_MAINNET && forcedWinner && bets.some((b) => b.pid === forcedWinner)) {
-    outcome.winnerPid = forcedWinner;
-    forcedWinner = null;
-  }
+  // Admin-picked winner for the next round.
+if (forcedWinner && bets.some((b) => b.pid === forcedWinner)) {
+  outcome.winnerPid = forcedWinner;
+  forcedWinner = null;
+}
 
   // Full pot at the end of the round — never use house wallet balance for this.
   const potTotal = outcome.total;
@@ -453,17 +453,16 @@ export async function retryPayout(roundId: number) {
   await tryOnChainPayout(row.id, winner.did, row.payout, row.winner_pid);
 }
 
-/** Test networks only: pick who wins the next jackpot round they are in. The fairness proof will not verify for a forced round. */
+/** Admin force-win: pick who wins the next jackpot round they are in. The fairness proof will not verify for a forced round. */
 let forcedWinner: string | null = null;
 export function setForcedWinner(pid: string | null) {
-  if (IS_MAINNET) throw new ApiError("Force win is only available on test networks.", 403);
   forcedWinner = pid || null;
   return forcedWinner;
 }
 export function forceWinState() {
   const r = currentRound();
   const bettors = r ? [...new Map(roundBets(r.id).map((b) => [b.pid, b.name])).entries()].map(([pid, name]) => ({ pid, name })) : [];
-  return { enabled: !IS_MAINNET, pid: forcedWinner, bettors };
+  return { enabled: true, pid: forcedWinner, bettors };
 }
 
 export function adminStats() {

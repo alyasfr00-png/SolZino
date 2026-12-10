@@ -25,7 +25,7 @@ export function InfoPage({
   children: ReactNode;
 }) {
   return (
-    <div className="info">
+    <div className="legal">
       <header className="info-top">
         <Link href="/" className="brand" aria-label="Back to Solzino">
           <span className="logo" aria-hidden><LogoMark /></span>

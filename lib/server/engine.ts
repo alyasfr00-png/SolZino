@@ -4,7 +4,7 @@ import { HASH_BEAT_MS, LAND_MS, SPIN_MS } from "../game";
 import type { ChatLine, ChatPin, Notice, ProfileStats, PublicBet, ServerState, WinInfo } from "../types";
 import { chain } from "./chain";
 import {
-  ApiError, DEMO_BOTS, DEV_CREDIT, FEE_BPS, LAMPORTS, MAX_BET, MAX_WITHDRAW, MIN_BET, MIN_WITHDRAW,
+  ApiError, DEMO_BOTS, DEV_CREDIT, IS_MAINNET, FEE_BPS, LAMPORTS, MAX_BET, MAX_WITHDRAW, MIN_BET, MIN_WITHDRAW,
   HASH_LEAD, NETWORK, ROUND_MS, SHOW_MS, assertEnabled,
 } from "./config";
 import { db, tx } from "./db";
@@ -159,6 +159,12 @@ async function settle(r: RoundRow, res: { slot: number; blockhash: string }) {
     r.id,
     bets.map((b) => ({ pid: b.pid, lamports: b.lamports })),
   );
+
+  // Test networks only: an admin-picked winner for the next round. Never applies on mainnet.
+  if (!IS_MAINNET && forcedWinner && bets.some((b) => b.pid === forcedWinner)) {
+    outcome.winnerPid = forcedWinner;
+    forcedWinner = null;
+  }
 
   // Full pot at the end of the round — never use house wallet balance for this.
   const potTotal = outcome.total;
@@ -445,6 +451,19 @@ export async function retryPayout(roundId: number) {
   if (!winner?.did) throw new ApiError("No account is tied to that winner.");
   payoutRetryAt.delete(row.id);
   await tryOnChainPayout(row.id, winner.did, row.payout, row.winner_pid);
+}
+
+/** Test networks only: pick who wins the next jackpot round they are in. The fairness proof will not verify for a forced round. */
+let forcedWinner: string | null = null;
+export function setForcedWinner(pid: string | null) {
+  if (IS_MAINNET) throw new ApiError("Force win is only available on test networks.", 403);
+  forcedWinner = pid || null;
+  return forcedWinner;
+}
+export function forceWinState() {
+  const r = currentRound();
+  const bettors = r ? [...new Map(roundBets(r.id).map((b) => [b.pid, b.name])).entries()].map(([pid, name]) => ({ pid, name })) : [];
+  return { enabled: !IS_MAINNET, pid: forcedWinner, bettors };
 }
 
 export function adminStats() {

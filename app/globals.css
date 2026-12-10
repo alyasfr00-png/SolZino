@@ -1050,7 +1050,7 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .bj-table .bj-vs{color:rgba(170,140,255,.32);text-shadow:0 0 40px rgba(124,92,255,.55),0 2px 0 rgba(0,0,0,.4)}
 
 /* Info / legal pages */
-.info{min-height:100vh;padding:20px clamp(14px,4vw,48px) 48px}
+.legal{min-height:100vh;padding:20px clamp(14px,4vw,48px) 48px}
 .info-top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto 20px}
 .info-top .brand{padding:0;text-decoration:none}
 .info-back{color:var(--ac2);font-weight:700;font-size:14px;text-decoration:none;padding:8px 14px;border:1px solid var(--line);border-radius:999px}

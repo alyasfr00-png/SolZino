@@ -8,7 +8,7 @@ export default function How() {
     <InfoPage
       eyebrow="Guide"
       title="How Solzino works"
-      intro="Two games, both paid in SOL, both provably fair. Here is each in plain words."
+      intro="Three games, both paid in SOL, both provably fair. Here is each in plain words."
     >
       <Section title="Jackpot: one pot, one winner">
         <ol className="info-steps">
@@ -26,11 +26,18 @@ export default function How() {
           <li><strong>Payout.</strong> The winner gets the pot minus 10%. A tie refunds both stakes with no fee.</li>
         </ol>
       </Section>
+      <Section title="Coinflip: heads or tails, 50/50">
+        <ol className="info-steps">
+          <li><strong>Create or join.</strong> Open a match with a stake and pick heads or tails, or join one from the lobby. You get the opposite side.</li>
+          <li><strong>The coin flips.</strong> Once both players are in, the result is drawn from the committed seed and both players&apos; seeds.</li>
+          <li><strong>Payout.</strong> The winner gets the pot minus 10%, sent to their wallet after the flip animation ends. Cancel a waiting match any time for a full refund.</li>
+        </ol>
+      </Section>
       <Section title="Money in, money out">
         <ul>
           <li>Sign in with Privy to get a Solana wallet.</li>
           <li>Deposit SOL, play, and withdraw to any wallet you like.</li>
-          <li>Tip other players or use tip vouchers in either game.</li>
+          <li>Tip other players or use tip vouchers in any game.</li>
         </ul>
         <Callout tone="ok">Want proof it is fair? Read <a href="/fairness">Provably fair</a>.</Callout>
         <Callout tone="warn">Gambling involves risk of loss. Play only with money you can afford to lose.</Callout>

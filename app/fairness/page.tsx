@@ -13,7 +13,7 @@ export default function Fairness() {
       <Section title="The idea in one minute">
         <ol className="info-steps">
           <li><strong>Commit.</strong> Before bets open, the server picks a secret seed and publishes its SHA-256 fingerprint. It cannot change the seed later without the fingerprint no longer matching.</li>
-          <li><strong>Add something we cannot control.</strong> The jackpot uses the hash of a future Solana block. Blackjack uses seeds from both players.</li>
+          <li><strong>Add something we cannot control.</strong> The jackpot uses the hash of a future Solana block. Blackjack and Coinflip use seeds from both players.</li>
           <li><strong>Reveal.</strong> After the result, the seed is published. Anyone can check the fingerprint and re-run the draw.</li>
         </ol>
       </Section>
@@ -34,14 +34,22 @@ deck       = Fisher-Yates shuffle of 52 cards,
              (rejection sampling, so there is no modulo bias)`}</pre>
         <p>Cards are dealt from the top of that deck in order. Neither the server nor one player alone can predict or choose the deck.</p>
       </Section>
+      <Section title="Coinflip">
+        <p>Each match has one flip. The server commits to a seed hash when the match is created. The creator and the joiner each supply a client seed, and the flip is decided by the three together.</p>
+        <pre>{`digest = HMAC-SHA256(key = serverSeed,
+                     message = "<creatorSeed>:<joinerSeed>:<matchId>")
+n      = first 32 bits of digest, as an integer
+result = heads if n is even, tails if n is odd`}</pre>
+        <p>2^32 is even, so heads and tails are each exactly 50%. The creator&apos;s side is chosen before the opponent joins, and the server cannot change its seed after committing.</p>
+      </Section>
       <Section title="Check a past result yourself">
         <ol className="info-steps">
-          <li>Open a finished round or match. Its seed, block hash (jackpot) or client seeds (blackjack) are shown.</li>
+          <li>Open a finished round or match. Its seed, block hash (jackpot) or client seeds (blackjack and coinflip) are shown.</li>
           <li>Hash the revealed seed with SHA-256. It must equal the fingerprint that was shown before the bets.</li>
-          <li>Run the formula above with the revealed values. You will get the same ticket or the same deck.</li>
+          <li>Run the formula above with the revealed values. You will get the same ticket, deck or coin result.</li>
           <li>For the jackpot, look up the block at the shown slot on Solana Explorer and confirm the hash.</li>
         </ol>
-        <p>The Provably fair panel in the jackpot has a one-click verifier that does these steps in your browser. The same code the server uses to draw is used to verify.</p>
+        <p>The Provably fair panels in the games have a one-click verifier that does these steps in your browser. The same code the server uses to draw is used to verify.</p>
         <Callout tone="ok">Fairness proves the draw was not rigged. It does not change the odds: the house keeps a 10% fee on won pots, and gambling still carries risk of loss.</Callout>
       </Section>
     </InfoPage>

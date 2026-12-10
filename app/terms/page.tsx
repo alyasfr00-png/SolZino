@@ -23,9 +23,10 @@ export default function Terms() {
         <p><strong>Jackpot.</strong> Each round is one pot. Players add SOL to the pot, and your chance of winning is your share of it. One winner takes the pot minus the house fee.</p>
         <p><strong>PvP Blackjack.</strong> You play one on one against another player for the same stake. The highest hand without going over 21 wins. A bust waits for the other player to finish. A tie refunds both stakes. A player who does nothing for 45 seconds is stood automatically.</p>
         <p>A bet is final once it is confirmed. Bets cannot be changed or taken back after a round locks. A blackjack match that is still waiting for an opponent can be cancelled for a full refund.</p>
+        <p><strong>Coinflip.</strong> A 50/50 match between two players for the same stake. The creator picks heads or tails and the joiner gets the other side. The winner takes the pot minus the house fee. A match that is still waiting for an opponent can be cancelled by its creator for a full refund.</p>
       </Section>
       <Section title="3. House edge and fees">
-        <p>Solzino keeps a <strong>10% fee</strong> on the pot of a won round or match. The winner receives the other 90%. A blackjack tie is refunded in full with no fee. There are no deposit fees from us. Solana network fees apply to your own transactions and are paid to the network, not to us.</p>
+        <p>Solzino keeps a <strong>10% fee</strong> on the pot of a won jackpot round, blackjack match or coinflip. The winner receives the other 90%. A blackjack tie is refunded in full with no fee. There are no deposit fees from us. Solana network fees apply to your own transactions and are paid to the network, not to us.</p>
       </Section>
       <Section title="4. Account and wallet rules">
         <ul>

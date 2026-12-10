@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { chain } from "@/lib/server/chain";
 import { ApiError } from "@/lib/server/config";
-import { adminStats, banChat, banUser, getChatPin, isMaintenance, listBans, muteChat, payoutIssues, retryPayout, setMaintenance, unbanChat, unbanUser, unmuteChat, unpinChat } from "@/lib/server/engine";
+import { adminStats, forceWinState, setForcedWinner, banChat, banUser, getChatPin, isMaintenance, listBans, muteChat, payoutIssues, retryPayout, setMaintenance, unbanChat, unbanUser, unmuteChat, unpinChat } from "@/lib/server/engine";
 import { ownerOverview } from "@/lib/server/owner";
 import { readJson, respond } from "@/lib/server/http";
 import { getRewardSettings, setRewardSettings } from "@/lib/server/rewards";
@@ -30,7 +30,7 @@ export function GET(req: Request) {
     let houseLamports: number | null = null;
     try { houseLamports = await chain.houseLamports(); } catch { houseLamports = null; }
     const o = ownerOverview();
-    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), problems: o.payouts, chatMutes: o.mutes, chatBans: o.bans, pin: getChatPin(), houseLamports, houseAddress: chain.houseAddress(), rewards: getRewardSettings() };
+    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), problems: o.payouts, chatMutes: o.mutes, chatBans: o.bans, pin: getChatPin(), houseLamports, houseAddress: chain.houseAddress(), rewards: getRewardSettings(), forceWin: forceWinState() };
   });
 }
 
@@ -42,6 +42,10 @@ export function POST(req: Request) {
     if (action === "maintenance") {
       setMaintenance(Boolean(body.on));
       return { ok: true, maintenance: isMaintenance() };
+    }
+    if (action === "force-win") {
+      const pid = String(body.pid ?? "").trim();
+      return { ok: true, pid: setForcedWinner(pid) };
     }
     if (action === "ban") {
       const pid = String(body.pid ?? "").trim();

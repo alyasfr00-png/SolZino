@@ -27,6 +27,7 @@ type Stats = {
   houseLamports: number | null;
   houseAddress: string | null;
   rewards: { prizes: [string, string, string]; days: number; startAt: number };
+  forceWin: { enabled: boolean; pid: string | null; bettors: { pid: string; name: string }[] };
 };
 
 const L = 1e9;
@@ -209,6 +210,18 @@ export default function AdminPage() {
           {stats.maintenance ? "Turn off" : "Turn on"}
         </button>
       </section>
+
+      {stats.forceWin.enabled && (
+        <section style={{ marginBottom: 32 }}>
+          <h2>Force next jackpot winner (test only)</h2>
+          <p style={{ color: "#9a92ba" }}>Test networks only. Pick a player in the current round; they win it instead of the drawn ticket, then this resets. Their fairness proof will not verify.</p>
+          <p style={{ color: "#9a92ba" }}>Currently forced: {stats.forceWin.pid ?? "none"}</p>
+          <select value={stats.forceWin.pid ?? ""} onChange={(ev) => act({ action: "force-win", pid: ev.target.value })} style={{ padding: 10, borderRadius: 8, background: "#111", color: "#fff", border: "1px solid #444" }}>
+            <option value="">Off (normal draw)</option>
+            {stats.forceWin.bettors.map((b) => <option key={b.pid} value={b.pid}>{b.name} ({b.pid})</option>)}
+          </select>
+        </section>
+      )}
 
       <section>
         <h2>Bans</h2>

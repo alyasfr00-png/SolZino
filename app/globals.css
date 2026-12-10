@@ -1048,3 +1048,47 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
 }
 .bj-table .bj-vs{color:rgba(170,140,255,.32);text-shadow:0 0 40px rgba(124,92,255,.55),0 2px 0 rgba(0,0,0,.4)}
+
+/* Info / legal pages */
+.info{min-height:100vh;padding:20px clamp(14px,4vw,48px) 48px}
+.info-top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto 20px}
+.info-top .brand{padding:0;text-decoration:none}
+.info-back{color:var(--ac2);font-weight:700;font-size:14px;text-decoration:none;padding:8px 14px;border:1px solid var(--line);border-radius:999px}
+.info-back:hover{background:rgba(124,92,255,.15)}
+.info-wrap{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:start}
+.info-nav{display:flex;flex-direction:column;gap:2px;padding:10px;position:sticky;top:16px;border-radius:18px}
+.info-nav a{color:var(--muted);text-decoration:none;font-weight:600;font-size:14px;padding:9px 12px;border-radius:10px}
+.info-nav a:hover{color:var(--ink);background:rgba(124,92,255,.18)}
+.info-main{padding:clamp(20px,4vw,40px)}
+.info-eyebrow{color:var(--ac2);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin-bottom:8px}
+.info-main h1{font-size:clamp(28px,4vw,40px);font-weight:800;line-height:1.1;letter-spacing:-.01em}
+.info-intro{color:#cfc7ee;font-size:17px;margin-top:12px;max-width:62ch}
+.info-updated{color:var(--muted);font-size:12px;margin-top:10px}
+.info-sec{margin-top:30px;padding-top:24px;border-top:1px solid var(--line)}
+.info-sec h2{font-size:20px;font-weight:800;margin-bottom:12px}
+.info-main p{color:#d9d2f2;line-height:1.65;margin-top:10px;max-width:72ch}
+.info-main ul,.info-main ol{color:#d9d2f2;line-height:1.65;margin:10px 0 0;padding-left:22px;max-width:72ch}
+.info-main li{margin-top:6px}
+.info-main a{color:var(--ac2)}
+.info-main strong{color:var(--ink)}
+.info-steps{list-style:none;padding:0!important;counter-reset:s}
+.info-steps li{counter-increment:s;position:relative;padding:14px 16px 14px 58px;margin-top:10px;border:1px solid var(--line);border-radius:14px;background:rgba(124,92,255,.07)}
+.info-steps li::before{content:counter(s);position:absolute;left:14px;top:12px;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:800;color:#fff;background:linear-gradient(160deg,#a78bfa,#5b3ad6)}
+.info-main pre{margin:14px 0 0;padding:16px;border-radius:14px;background:rgba(0,0,0,.45);border:1px solid var(--line);color:#c9bdff;font:13px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;white-space:pre}
+.info-callout{margin-top:18px;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:rgba(124,92,255,.1);color:#e6e0ff;line-height:1.55;max-width:72ch}
+.info-callout.warn{border-color:rgba(255,107,107,.45);background:rgba(255,107,107,.1)}
+.info-callout.ok{border-color:rgba(63,224,160,.4);background:rgba(63,224,160,.08)}
+.info-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+.info-card{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(124,92,255,.07);text-decoration:none}
+.info-card:hover{background:rgba(124,92,255,.18)}
+.info-card span{color:var(--muted);font-size:13px}
+.info-faq{margin-top:24px;display:flex;flex-direction:column;gap:10px}
+.info-faq details{border:1px solid var(--line);border-radius:14px;background:rgba(124,92,255,.07);padding:0 16px}
+.info-faq summary{cursor:pointer;padding:15px 0;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:12px}
+.info-faq summary::after{content:"+";color:var(--ac2);font-size:20px;line-height:1}
+.info-faq details[open] summary::after{content:"\2212"}
+.info-faq details p{margin:0 0 16px}
+.site-foot-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin:16px 0 4px}
+.site-foot-links a{color:var(--muted);font-size:13px;font-weight:600;text-decoration:none}
+.site-foot-links a:hover{color:var(--ink)}
+@media(max-width:820px){.info-wrap{grid-template-columns:1fr}.info-nav{position:static;flex-direction:row;flex-wrap:wrap}}

@@ -1188,3 +1188,10 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .jp .big .ico{position:relative;width:72px;height:72px;flex:none;background:radial-gradient(circle at 50% 30%,#2a1d5c,#0b0720 75%);border:0;box-shadow:0 0 0 2px #0b0720,0 0 0 4px rgba(170,140,255,.55),inset 0 2px 6px rgba(255,255,255,.14),inset 0 -8px 12px rgba(0,0,0,.55),0 8px 16px rgba(0,0,0,.5),0 0 28px rgba(130,95,255,.4)}
 .jp .big .ico .sol{width:56%;height:56%;vertical-align:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.55))}
 @media(max-width:900px){.jp .big .ico{width:56px;height:56px}}
+
+/* Jackpot: 3D trophy canvas over the static SVG fallback; plain line cup in the header */
+.jp .hero .tr-glow{aspect-ratio:280/230}
+.jp .hero .tr-glow .tr{position:absolute;inset:0;height:100%;transition:opacity .4s}
+.jp .hero .tr-glow.is3d .tr{opacity:0;animation:none}
+.tr3d{position:absolute;inset:-6% -8% 0;pointer-events:none;z-index:2}
+.jp .jh>svg{color:#f0c46a;padding:12px}

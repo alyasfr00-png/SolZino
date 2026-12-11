@@ -68,6 +68,9 @@ export type ChatLine = {
   pfp?: string | null;
   /** "owner" for the site owner's messages. */
   role?: "owner" | null;
+  /** Wager level badge. */
+  level?: number;
+  levelName?: string;
 };
 
 /** The message the owner pinned to the top of chat. */

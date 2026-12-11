@@ -3,6 +3,123 @@
 import { useEffect, useState } from "react";
 import { Mark } from "@/components/Mark";
 import { api } from "@/lib/api-client";
+import { setSession } from "@/lib/session";
+
+type Growth = {
+  wagered: number;
+  level: { n: number; name: string; minSol: number };
+  next: { n: number; name: string; minSol: number; remaining: number } | null;
+  progress: number;
+  levels: { name: string; minSol: number; rakebackBps: number }[];
+  rakeback: { enabled: boolean; rateBps: number; earned: number; claimed: number; claimable: number };
+  affiliate: {
+    enabled: boolean; bps: number; code: string; referrer: string | null; referred: number;
+    earned: number; claimed: number; claimable: number;
+    referrals: { pid: string; name: string; hue: number; pfp: string | null; wagered: number }[];
+  };
+  minClaim: number;
+};
+
+const sol4 = (l: number) => (l / 1e9).toFixed(4);
+const pct = (bps: number) => `${+(bps / 100).toFixed(2)}%`;
+
+function Perks() {
+  const [g, setG] = useState<Growth | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const load = () => api<Growth>("/api/growth").then(setG).catch(() => setG(null));
+  useEffect(() => { void load(); }, []);
+
+  if (!g) return null;
+  const link = typeof window !== "undefined" ? `${window.location.origin}/?ref=${g.affiliate.code}` : "";
+
+  async function claim(kind: "rakeback" | "affiliate") {
+    setBusy(kind);
+    setMsg(null);
+    try {
+      const r = await api<{ claimed: number }>("/api/growth", { method: "POST", body: { action: "claim", kind } });
+      setMsg(`${sol4(r.claimed)} SOL added to your balance.`);
+      const st = await api<{ me?: { balance: number } | null }>("/api/state").catch(() => null);
+      if (st?.me) setSession({ balance: st.me.balance / 1e9 });
+      await load();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Could not claim.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <>
+      <section className="lvl panel">
+        <div className="lvl-top">
+          <span className={`lv-tag big lv${Math.min(g.level.n, 8)}`}>{g.level.n}</span>
+          <div>
+            <h2>{g.level.name}</h2>
+            <p>{sol(g.wagered)} SOL wagered in total{g.next ? ` · ${sol(g.next.remaining)} SOL to ${g.next.name}` : " · top level reached"}</p>
+          </div>
+        </div>
+        <div className="lvl-bar"><i style={{ width: `${Math.max(2, g.progress * 100)}%` }} /></div>
+        <ul className="lvl-steps">
+          {g.levels.map((lv, i) => (
+            <li key={lv.name} className={i + 1 <= g.level.n ? "done" : ""}>
+              <span className={`lv-tag lv${Math.min(i + 1, 8)}`}>{i + 1}</span>
+              <b>{lv.name}</b>
+              <small>{lv.minSol} SOL · {pct(lv.rakebackBps)} rakeback</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="perk-grid">
+        <section className="perk panel">
+          <h2>Rakeback</h2>
+          <p>You get {pct(g.rakeback.rateBps)} of the house fee on every game you play back, at your level. Higher level, bigger share.</p>
+          {!g.rakeback.enabled && <p className="perk-off">Rakeback is paused right now.</p>}
+          <div className="perk-num"><small>Available</small><b>{sol4(g.rakeback.claimable)} <em>SOL</em></b></div>
+          <div className="perk-sub">Earned {sol4(g.rakeback.earned)} · Claimed {sol4(g.rakeback.claimed)}</div>
+          <button type="button" className="perk-btn" disabled={busy != null || g.rakeback.claimable < g.minClaim} onClick={() => void claim("rakeback")}>
+            {busy === "rakeback" ? "Claiming…" : "Claim rakeback"}
+          </button>
+        </section>
+
+        <section className="perk panel">
+          <h2>Affiliate</h2>
+          <p>Share your link. You earn {pct(g.affiliate.bps)} of the house fee from every game your referrals play, for as long as they play.</p>
+          {!g.affiliate.enabled && <p className="perk-off">The affiliate program is paused right now.</p>}
+          <div className="ref-link">
+            <input readOnly value={link} aria-label="Your referral link" onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" onClick={() => { void navigator.clipboard?.writeText(link); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }}>{copied ? "Copied" : "Copy"}</button>
+          </div>
+          <div className="perk-num"><small>Available</small><b>{sol4(g.affiliate.claimable)} <em>SOL</em></b></div>
+          <div className="perk-sub">{g.affiliate.referred} referred · Earned {sol4(g.affiliate.earned)} · Claimed {sol4(g.affiliate.claimed)}</div>
+          <button type="button" className="perk-btn" disabled={busy != null || g.affiliate.claimable < g.minClaim} onClick={() => void claim("affiliate")}>
+            {busy === "affiliate" ? "Claiming…" : "Claim earnings"}
+          </button>
+          {g.affiliate.referrer && <p className="perk-sub">You joined through {g.affiliate.referrer}.</p>}
+        </section>
+      </div>
+      {msg && <p className="perk-msg">{msg}</p>}
+
+      {g.affiliate.referrals.length > 0 && (
+        <section className="rw-board panel">
+          <h2>Your referrals</h2>
+          <ol>
+            {g.affiliate.referrals.map((r) => (
+              <li key={r.pid}>
+                <Mark name={r.name} hue={r.hue} size={30} pid={r.pid} src={r.pfp} />
+                <span className="name">{r.name}</span>
+                <span className="amt">{sol(r.wagered)} SOL wagered</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </>
+  );
+}
 
 type Entry = { rank: number; pid: string; name: string; hue: number; pfp: string | null; wagered: number };
 type View = { prizes: [string, string, string]; days: number; periodStart: number; periodEnd: number; leaders: Entry[]; lastWinners: Entry[] };
@@ -40,6 +157,7 @@ export function RewardsPage() {
 
   return (
     <div className="rw">
+      <Perks />
       <header className="rw-head panel">
         <div>
           <h1>Wager race</h1>

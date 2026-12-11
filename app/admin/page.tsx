@@ -27,6 +27,11 @@ type Stats = {
   houseLamports: number | null;
   houseAddress: string | null;
   rewards: { prizes: [string, string, string]; days: number; startAt: number };
+  growth: {
+    settings: { levels: { name: string; minSol: number; rakebackBps: number }[]; rakebackEnabled: boolean; affiliateEnabled: boolean; affiliateBps: number };
+    rakebackPaid: number; affiliatePaid: number; referred: number;
+    topReferrers: { pid: string; name: string; n: number; earned: number }[];
+  };
   forceWin: { enabled: boolean; pid: string | null; bettors: { pid: string; name: string }[] };
 };
 
@@ -42,6 +47,10 @@ export default function AdminPage() {
   const [chatMins, setChatMins] = useState(10);
   const [rw, setRw] = useState<{ prizes: [string, string, string]; days: string; start: string } | null>(null);
   const [rwSaved, setRwSaved] = useState(false);
+  const [gr, setGr] = useState<{ levels: string; rb: boolean; af: boolean; afPct: string } | null>(null);
+  const [grSaved, setGrSaved] = useState(false);
+  const [refPid, setRefPid] = useState("");
+  const [refBy, setRefBy] = useState("");
 
   async function load(k = key) {
     setErr(null);
@@ -49,6 +58,13 @@ export default function AdminPage() {
     const data = await res.json();
     if (!res.ok) return setErr(data.error ?? "Failed");
     setStats(data);
+    if (data.growth) {
+      const g = data.growth.settings;
+      setGr({
+        levels: g.levels.map((l: { name: string; minSol: number; rakebackBps: number }) => `${l.name}, ${l.minSol}, ${l.rakebackBps / 100}`).join("\n"),
+        rb: g.rakebackEnabled, af: g.affiliateEnabled, afPct: String(g.affiliateBps / 100),
+      });
+    }
     if (data.rewards) {
       const d = new Date(data.rewards.startAt);
       const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
@@ -131,6 +147,60 @@ export default function AdminPage() {
             <button type="button" onClick={() => { if (confirm("Start a new period now? The current leaderboard resets.")) void act({ action: "rewards-restart" }); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#2a2150", color: "#fff", border: "1px solid #444", fontWeight: 700 }}>Restart period now</button>
             {rwSaved && <span style={{ color: "#3fe0a0" }}>Saved</span>}
           </form>
+        </section>
+      )}
+
+      {gr && (
+        <section style={{ marginBottom: 32 }}>
+          <h2>Levels, rakeback and affiliate</h2>
+          <p style={{ color: "#9a92ba" }}>
+            Level comes from lifetime wager and shows next to chat names. Rakeback pays a share of the house fee a player contributed, at their level's rate.
+            Affiliate pays the referrer a share of the house fee from players who joined through their link. Both are claimed by players into their game balance.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 16, margin: "16px 0" }}>
+            <Stat label="Rakeback paid" value={`${(stats.growth.rakebackPaid / L).toFixed(4)} SOL`} />
+            <Stat label="Affiliate paid" value={`${(stats.growth.affiliatePaid / L).toFixed(4)} SOL`} />
+            <Stat label="Referred players" value={String(stats.growth.referred)} />
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setGrSaved(false);
+              const levels = gr.levels.split("\n").map((l) => l.trim()).filter(Boolean).map((line) => {
+                const [name, min, rb] = line.split(",").map((x) => x.trim());
+                return { name, minSol: Number(min), rakebackBps: Math.round(Number(rb) * 100) };
+              });
+              await act({ action: "growth", levels, rakebackEnabled: gr.rb, affiliateEnabled: gr.af, affiliateBps: Math.round(Number(gr.afPct) * 100) });
+              setGrSaved(true);
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 520 }}
+          >
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "#9a92ba" }}>
+              Levels, one per line: name, wager needed in SOL, rakeback % (first level must be 0 SOL)
+              <textarea value={gr.levels} rows={7} onChange={(e) => setGr({ ...gr, levels: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff", fontFamily: "monospace" }} />
+            </label>
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={gr.rb} onChange={(e) => setGr({ ...gr, rb: e.target.checked })} /> Rakeback on</label>
+            <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={gr.af} onChange={(e) => setGr({ ...gr, af: e.target.checked })} /> Affiliate program on</label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13, color: "#9a92ba" }}>
+              Affiliate share of the house fee (%)
+              <input type="number" min="0" max="100" step="any" value={gr.afPct} onChange={(e) => setGr({ ...gr, afPct: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff", width: 140 }} />
+            </label>
+            <div><button type="submit" style={{ padding: "10px 16px", borderRadius: 8, background: "#7c5cff", color: "#fff", border: 0, fontWeight: 700 }}>Save</button>{grSaved && <span style={{ color: "#3fe0a0", marginLeft: 10 }}>Saved</span>}</div>
+          </form>
+          <h3 style={{ marginTop: 20 }}>Top referrers</h3>
+          {stats.growth.topReferrers.length === 0 ? <p style={{ color: "#9a92ba" }}>No referrals yet.</p> : (
+            <ul style={{ listStyle: "none", padding: 0 }}>
+              {stats.growth.topReferrers.map((t) => (
+                <li key={t.pid} style={{ padding: "8px 0", borderBottom: "1px solid #222" }}>{t.name} ({t.pid}) · {t.n} referred · {(t.earned / L).toFixed(4)} SOL earned</li>
+              ))}
+            </ul>
+          )}
+          <h3 style={{ marginTop: 20 }}>Set or clear a player's referrer</h3>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <input value={refPid} onChange={(e) => setRefPid(e.target.value)} placeholder="Player pid" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+            <input value={refBy} onChange={(e) => setRefBy(e.target.value)} placeholder="Referrer pid (empty to clear)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+            <button type="button" onClick={() => { void act({ action: "set-referrer", pid: refPid, ref: refBy }); setRefPid(""); setRefBy(""); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#3a2a5a", color: "#fff", border: 0, fontWeight: 700 }}>Apply</button>
+          </div>
         </section>
       )}
 

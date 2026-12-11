@@ -1,4 +1,5 @@
 import { handValue } from "../blackjackFair";
+import { levelsFor } from "./growth";
 import { createHash, randomBytes } from "node:crypto";
 import { computeOutcome, sha256Hex, type Proof } from "../fair";
 import { HASH_BEAT_MS, LAND_MS, SPIN_MS } from "../game";
@@ -827,7 +828,9 @@ export function recentChat(limit = CHAT_LIMIT): ChatLine[] {
     Math.min(limit, 120),
   );
   const owner = ownerPid();
+  const lv = levelsFor(rows.map((r) => r.pid));
   return rows.reverse().map((r) => ({
+    level: lv.get(r.pid)?.n, levelName: lv.get(r.pid)?.name,
     id: r.id, pid: r.pid, name: r.name, hue: r.hue, text: r.text, at: r.at,
     replyTo: r.reply_to, replyName: r.reply_name, replyText: r.reply_text,
     pfp: pfpFor(r.pid), role: r.pid === owner ? ("owner" as const) : null,
@@ -1108,7 +1111,7 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
 
   for (const l of all<{ id: number; kind: string; lamports: number; ref: string; at: number }>(
     `SELECT id, kind, lamports, ref, at FROM ledger
-     WHERE did = ? AND kind IN ('payout_sent','payout_credit','refund','deposit','tip_in','withdraw_refund','dev_credit')
+     WHERE did = ? AND kind IN ('payout_sent','payout_credit','refund','deposit','tip_in','withdraw_refund','dev_credit','rakeback','affiliate')
      ORDER BY id DESC LIMIT ?`, did, cap,
   )) {
     const round = /^r(\d+)/.exec(l.ref);
@@ -1124,6 +1127,8 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
       items.push({ id: `l${l.id}`, game: null, kind: "tip_in", label: "Tip received", lamports: l.lamports, at: l.at, status: "done", sig: l.ref.length > 32 ? l.ref : null, round: null, card: null });
     } else if (l.kind === "withdraw_refund") {
       items.push({ id: `l${l.id}`, game: null, kind: "refund", label: "Cash-out failed, refunded", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null, card: null });
+    } else if (l.kind === "rakeback" || l.kind === "affiliate") {
+      items.push({ id: `l${l.id}`, game: null, kind: "credit", label: l.kind === "rakeback" ? "Rakeback claimed" : "Affiliate earnings claimed", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null, card: null });
     } else {
       items.push({ id: `l${l.id}`, game: null, kind: "credit", label: "Test credit", lamports: l.lamports, at: l.at, status: "done", sig: null, round: null, card: null });
     }

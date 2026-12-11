@@ -3,9 +3,22 @@ import { chain } from "@/lib/server/chain";
 import { ApiError } from "@/lib/server/config";
 import { adminStats, forceWinState, setForcedWinner, banChat, banUser, getChatPin, isMaintenance, listBans, muteChat, payoutIssues, retryPayout, setMaintenance, unbanChat, unbanUser, unmuteChat, unpinChat } from "@/lib/server/engine";
 import { ownerOverview } from "@/lib/server/owner";
+import { db } from "@/lib/server/db";
 import { readJson, respond } from "@/lib/server/http";
 import { growthAdmin, setGrowthSettings, setLevelGrant, setReferrer } from "@/lib/server/growth";
 import { getRewardSettings, setRewardSettings } from "@/lib/server/rewards";
+
+/** Admin fields take a username or a player id; both resolve to the pid. */
+function who(input: unknown): string {
+  const q = String(input ?? "").trim().replace(/^@/, "");
+  if (!q) return "";
+  const byPid = db().prepare("SELECT pid FROM users WHERE pid = ?").get(q) as { pid: string } | undefined;
+  if (byPid) return byPid.pid;
+  const rows = db().prepare("SELECT pid FROM users WHERE lower(name) = lower(?)").all(q) as { pid: string }[];
+  if (rows.length === 1) return rows[0].pid;
+  if (rows.length > 1) throw new ApiError(`More than one player is called ${q}. Use the player id.`);
+  return q; // unknown: let the action report it (or unban/unmute an id that no longer exists)
+}
 
 const fails = new Map<string, { n: number; until: number }>();
 
@@ -45,23 +58,23 @@ export function POST(req: Request) {
       return { ok: true, maintenance: isMaintenance() };
     }
     if (action === "force-win") {
-      const pid = String(body.pid ?? "").trim();
+      const pid = who(body.pid);
       return { ok: true, pid: setForcedWinner(pid) };
     }
     if (action === "ban") {
-      const pid = String(body.pid ?? "").trim();
-      if (!pid) throw new ApiError("Missing pid.");
+      const pid = who(body.pid);
+      if (!pid) throw new ApiError("Enter a username.");
       banUser(pid, String(body.reason ?? ""));
       return { ok: true };
     }
     if (action === "unban") {
-      unbanUser(String(body.pid ?? "").trim());
+      unbanUser(who(body.pid));
       return { ok: true };
     }
-    if (action === "chat-mute") { muteChat(String(body.pid ?? ""), Number(body.minutes), String(body.reason ?? "")); return { ok: true }; }
-    if (action === "chat-unmute") { unmuteChat(String(body.pid ?? "")); return { ok: true }; }
-    if (action === "chat-ban") { banChat(String(body.pid ?? ""), String(body.reason ?? "")); return { ok: true }; }
-    if (action === "chat-unban") { unbanChat(String(body.pid ?? "")); return { ok: true }; }
+    if (action === "chat-mute") { muteChat(who(body.pid), Number(body.minutes), String(body.reason ?? "")); return { ok: true }; }
+    if (action === "chat-unmute") { unmuteChat(who(body.pid)); return { ok: true }; }
+    if (action === "chat-ban") { banChat(who(body.pid), String(body.reason ?? "")); return { ok: true }; }
+    if (action === "chat-unban") { unbanChat(who(body.pid)); return { ok: true }; }
     if (action === "chat-unpin") { unpinChat(); return { ok: true }; }
     if (action === "rewards") {
       return { ok: true, rewards: setRewardSettings({ prizes: body.prizes, days: body.days, startAt: body.startAt }) };
@@ -74,11 +87,11 @@ export function POST(req: Request) {
       return { ok: true };
     }
     if (action === "set-level") {
-      setLevelGrant(String(body.pid ?? ""), body.level);
+      setLevelGrant(who(body.pid), body.level);
       return { ok: true };
     }
     if (action === "set-referrer") {
-      setReferrer(String(body.pid ?? ""), String(body.ref ?? ""));
+      setReferrer(who(body.pid), body.ref ? who(body.ref) : "");
       return { ok: true };
     }
     if (action === "retry-payout") {

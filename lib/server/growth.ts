@@ -123,7 +123,7 @@ export function setLevelGrant(pid: string, level: unknown) {
   ready();
   const p = pid.trim();
   const user = one<{ pid: string }>("SELECT pid FROM users WHERE pid = ?", p);
-  if (!user) throw new ApiError("Unknown player.");
+  if (!user) throw new ApiError("No player with that username.");
   const n = Math.floor(Number(level));
   const s = getGrowthSettings();
   if (!Number.isFinite(n) || n < 0 || n > s.levels.length) throw new ApiError(`Level must be 0 (clear) to ${s.levels.length}.`);

@@ -1257,11 +1257,11 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 /* ---- Rock Paper Scissors ---- */
 .rps-svg{position:relative;display:inline-grid;place-items:center;flex:none;pointer-events:none;user-select:none}
 .rps-svg svg{display:block;flex:none}
-.rps-navico{display:inline-grid;place-items:center;width:26px;height:22px}
-.rps-navico .rps-svg{transform:scale(.9)}
+.rps-navico{display:inline-grid;place-items:center;width:22px;height:22px;overflow:visible}
+.rps-navico .rps-svg{transform:scale(1.15)}
 .rps-logo{display:grid;place-items:center;width:42px;height:42px}
-.rps-hero{grid-template-columns:minmax(340px,1.6fr) minmax(220px,1.1fr) auto minmax(170px,auto)}
-.rps-hero .bj-brand h1{font-size:clamp(20px,2.1vw,28px);white-space:nowrap}
+.rps-hero{grid-template-columns:minmax(400px,2fr) minmax(220px,1.1fr) auto minmax(170px,auto)}
+.rps-hero .bj-brand h1{font-size:clamp(16px,1.6vw,24px);line-height:1.1}.rps-hero .bj-brand>div{min-width:0}
 .rps-hero .bj-brand p{font-size:13px}
 .rps-brand-hands{display:flex;align-items:center;flex:none;margin-right:2px}
 .rps-brand-hands .rps-svg:first-child{margin-right:-14px}

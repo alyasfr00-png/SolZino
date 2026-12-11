@@ -92,7 +92,7 @@ export function RpsLobby({ initialOpen = null }: { initialOpen?: number | null }
     <>
       <section className="bj-hero rps-hero panel">
         <div className="bj-brand">
-          <span className="rps-brand-hands"><RpsHand move="rock" tone="A" size={58} /><RpsHand move="rock" tone="B" size={58} /></span>
+          <span className="rps-brand-hands"><RpsHand move="rock" tone="A" size={44} /><RpsHand move="rock" tone="B" size={44} /></span>
           <div>
             <h1>ROCK PAPER SCISSORS</h1>
             <p>Best of 3 against another player. Win two rounds to take the pot.</p>

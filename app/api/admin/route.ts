@@ -6,6 +6,7 @@ import { ownerOverview } from "@/lib/server/owner";
 import { db } from "@/lib/server/db";
 import { readJson, respond } from "@/lib/server/http";
 import { growthAdmin, setGrowthSettings, setLevelGrant, setReferrer } from "@/lib/server/growth";
+import { adminFraud, adminGames, adminTransactions, adminUsers } from "@/lib/server/adminTools";
 import { getRewardSettings, setRewardSettings } from "@/lib/server/rewards";
 
 /** Admin fields take a username or a player id; both resolve to the pid. */
@@ -41,6 +42,12 @@ function check(req: Request) {
 export function GET(req: Request) {
   return respond(async () => {
     check(req);
+    const url = new URL(req.url);
+    const view = url.searchParams.get("view");
+    if (view === "users") return { users: adminUsers(url.searchParams.get("q") ?? "") };
+    if (view === "games") return adminGames();
+    if (view === "transactions") return adminTransactions(url.searchParams.get("kind") ?? "");
+    if (view === "fraud") return { flags: adminFraud() };
     let houseLamports: number | null = null;
     try { houseLamports = await chain.houseLamports(); } catch { houseLamports = null; }
     const o = ownerOverview();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FraudPanel, GamesPanel, TransactionsPanel, UsersPanel } from "@/components/AdminTools";
 
 type PayoutIssue = {
   id: number;
@@ -54,7 +55,7 @@ export default function AdminPage() {
   const [refBy, setRefBy] = useState("");
   const [lvPid, setLvPid] = useState("");
   const [lvNum, setLvNum] = useState("1");
-  const [tab, setTab] = useState<"overview" | "payouts" | "players" | "growth" | "rewards">("overview");
+  const [tab, setTab] = useState<"overview" | "users" | "games" | "transactions" | "fraud" | "payouts" | "players" | "growth" | "rewards">("overview");
 
   async function load(k = key) {
     setErr(null);
@@ -121,12 +122,17 @@ export default function AdminPage() {
       </div>
 
       <div className="adm-tabs" style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "0 0 24px", padding: 5, borderRadius: 14, background: "#140a28", border: "1px solid #2a1a50", width: "fit-content", maxWidth: "100%" }}>
-        {([["overview", "Overview"], ["payouts", "Payouts"], ["players", "Players & chat"], ["growth", "Levels & affiliate"], ["rewards", "Wager race"]] as const).map(([id, label]) => (
+        {([["overview", "Overview"], ["users", "User management"], ["games", "Game monitoring"], ["transactions", "Transactions"], ["fraud", "Fraud & abuse"], ["payouts", "Payouts"], ["players", "Players & chat"], ["growth", "Levels & affiliate"], ["rewards", "Wager race"]] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setTab(id)} style={{ padding: "9px 16px", borderRadius: 10, border: 0, fontWeight: 700, fontSize: 14, cursor: "pointer", color: tab === id ? "#fff" : "#9a92ba", background: tab === id ? "linear-gradient(180deg,#8f72ff,#5f3de8)" : "transparent" }}>
             {label}{id === "payouts" && stats.problems.length > 0 ? ` (${stats.problems.length})` : ""}
           </button>
         ))}
       </div>
+
+      {tab === "users" && <UsersPanel adminKey={key} act={act} />}
+      {tab === "games" && <GamesPanel adminKey={key} />}
+      {tab === "transactions" && <TransactionsPanel adminKey={key} />}
+      {tab === "fraud" && <FraudPanel adminKey={key} act={act} />}
 
       {tab === "rewards" && rw && (
         <section style={{ marginBottom: 32 }}>

@@ -10,8 +10,8 @@ type Toast = { key: number; id: number; name: string; stake: number };
 const L = 1_000_000_000;
 
 /** Tells the creator, on any tab, the moment an opponent takes a seat in one of their waiting matches. */
-export function BlackjackToasts({ onOpen, game = "blackjack" }: { onOpen: (id: number) => void; game?: "blackjack" | "coinflip" }) {
-  const title = game === "coinflip" ? "Coinflip" : "Blackjack";
+export function BlackjackToasts({ onOpen, game = "blackjack" }: { onOpen: (id: number) => void; game?: "blackjack" | "coinflip" | "rps" }) {
+  const title = game === "coinflip" ? "Coinflip" : game === "rps" ? "Rock Paper Scissors" : "Blackjack";
   const { pid } = useSession();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seen = useRef<Map<number, string> | null>(null);

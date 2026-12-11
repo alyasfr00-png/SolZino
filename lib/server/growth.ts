@@ -148,7 +148,7 @@ const tableExists = (name: string) => !!one("SELECT 1 FROM sqlite_master WHERE t
 /** One row per player per wager: jackpot bets plus both sides of every started coinflip and blackjack match. */
 function wagerUnion() {
   const parts = ["SELECT pid, lamports AS amt FROM bets"];
-  for (const t of ["cf_matches", "bj_matches"]) {
+  for (const t of ["cf_matches", "bj_matches", "rps_matches"]) {
     if (!tableExists(t)) continue;
     parts.push(`SELECT a_pid AS pid, stake AS amt FROM ${t} WHERE b_pid IS NOT NULL`);
     parts.push(`SELECT b_pid AS pid, stake AS amt FROM ${t} WHERE b_pid IS NOT NULL`);
@@ -162,7 +162,7 @@ function feeUnion() {
     `SELECT b.pid AS pid, COALESCE(r.fee, 0) * 1.0 * b.lamports / r.total AS fee
      FROM bets b JOIN rounds r ON r.id = b.round_id WHERE r.status = 'settled' AND COALESCE(r.total, 0) > 0`,
   ];
-  for (const t of ["cf_matches", "bj_matches"]) {
+  for (const t of ["cf_matches", "bj_matches", "rps_matches"]) {
     if (!tableExists(t)) continue;
     parts.push(`SELECT a_pid AS pid, COALESCE(fee, 0) / 2.0 AS fee FROM ${t} WHERE status = 'settled' AND b_pid IS NOT NULL`);
     parts.push(`SELECT b_pid AS pid, COALESCE(fee, 0) / 2.0 AS fee FROM ${t} WHERE status = 'settled' AND b_pid IS NOT NULL`);

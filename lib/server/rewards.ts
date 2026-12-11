@@ -81,7 +81,7 @@ function period(s: RewardSettings, at: number) {
 function leaderboard(from: number, to: number, limit: number): RewardEntry[] {
   const parts = ["SELECT pid, lamports AS amt FROM bets WHERE at >= ? AND at < ?"];
   const args: unknown[] = [from, to];
-  for (const t of ["cf_matches", "bj_matches"]) {
+  for (const t of ["cf_matches", "bj_matches", "rps_matches"]) {
     const exists = db().prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(t);
     if (!exists) continue;
     parts.push(`SELECT a_pid AS pid, stake AS amt FROM ${t} WHERE started_at >= ? AND started_at < ? AND b_pid IS NOT NULL`);

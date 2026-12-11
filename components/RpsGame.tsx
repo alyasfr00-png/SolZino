@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { newClientSeed } from "@/components/BlackjackLobby";
 import { Mark } from "@/components/Mark";
 import { RpsHand } from "@/components/RpsHand";
 import { api } from "@/lib/api-client";
 import { payRps } from "@/lib/rps-pay";
-import { PICK_MS, REVEAL_MS, SHAKE_MS, verifyRounds, type Move, type Seat } from "@/lib/rpsFair";
+import { PICK_MS, SHAKE_MS, verifyRounds, type Move, type Seat } from "@/lib/rpsFair";
 import { getSession } from "@/lib/session";
 import { bjLose, bjWin, rpsLock, rpsPoint, rpsReveal, rpsShake, rpsTie, settle, tick } from "@/lib/sound";
 
@@ -25,7 +25,9 @@ type MatchView = {
 const L = 1_000_000_000;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 const NAME: Record<Move, string> = { rock: "Rock", paper: "Paper", scissors: "Scissors" };
-const PUMP_HITS = [360, 1160, 1960]; // when each fist reaches the bottom of its pump
+const PUMP_HITS = [360, 1160, 1960]; // when each fist reaches the bottom of its pump (45% of each 800ms pump)
+const OVER_MS = SHAKE_MS + 1400; // the match result appears, and its sound plays, at this moment of the final round
+type Stage = { key: number; s: "shake" | "show" | "over" | "idle"; e: number };
 
 function payNote(status: string, kind: string) {
   const what = kind === "win" ? "Winnings" : "Refund";
@@ -56,15 +58,52 @@ function Player({ p, fallback, stake, you, state, status, score }: {
   );
 }
 
+/** The disc between the hands. It owns its own clock so the rest of the table never re-renders for the countdown. */
+function Disc({ mode, target, total, offset, locked }: { mode: "pick" | "ready" | "vs"; target: number; total: number; offset: RefObject<number>; locked: boolean }) {
+  const [sec, setSec] = useState(0);
+  const ring = useRef({ target: 0, el: 0 });
+  const lastSec = useRef(-1);
+  useEffect(() => {
+    if (mode === "vs") return;
+    const step = () => {
+      const s = Math.max(0, Math.ceil((target - (Date.now() + offset.current)) / 1000));
+      setSec(s);
+      if (s !== lastSec.current) {
+        lastSec.current = s;
+        if (s > 0 && mode === "ready") tick(false);
+        else if (s > 0 && s <= 5 && mode === "pick" && !locked) tick(true);
+      }
+    };
+    step();
+    const t = window.setInterval(step, 150);
+    return () => window.clearInterval(t);
+  }, [mode, target, offset, locked]);
+  // How far into the countdown we already are, fixed once per round so the ring never jumps on re-render.
+  if (ring.current.target !== target) ring.current = { target, el: Math.max(0, total - (target - (Date.now() + offset.current))) };
+  const elapsed = ring.current.el;
+  const urgent = mode === "pick" && sec > 0 && sec <= 5 && !locked;
+  return (
+    <div className={`rps-disc${urgent ? " urgent" : ""}`}>
+      <svg viewBox="0 0 64 64" aria-hidden>
+        <circle cx="32" cy="32" r="28" className="bg" />
+        {mode === "pick" && <circle key={target} cx="32" cy="32" r="28" className="fg" style={{ animationDuration: `${total}ms`, animationDelay: `-${elapsed}ms` }} />}
+        {mode === "ready" && <circle cx="32" cy="32" r="28" className="fg full" />}
+      </svg>
+      <b>{mode === "vs" ? "VS" : Math.max(1, sec)}</b>
+    </div>
+  );
+}
+
 export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
   const [m, setM] = useState<MatchView | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [clock, setClock] = useState(0);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<{ round: number; move: Move } | null>(null);
   const [check, setCheck] = useState<boolean[] | null>(null);
   const offset = useRef(0); // server clock minus this browser's clock, so every screen counts from the same moment
-  const played = useRef<Set<string>>(new Set());
+  const handled = useRef<number | null>(null);
   const timers = useRef<number[]>([]);
 
   const load = useCallback(async () => {
@@ -85,78 +124,79 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
   }, [load]);
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   useEffect(() => {
-    const t = window.setInterval(() => setClock(Date.now()), 80);
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", esc);
-    return () => { window.clearInterval(t); window.removeEventListener("keydown", esc); };
+    return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
 
   const mine = m?.mySeat ?? null;
-  const sNow = (clock || Date.now()) + offset.current;
   const rounds = m?.rounds ?? [];
   const last = rounds.length ? rounds[rounds.length - 1] : null;
   const settled = m?.status === "settled";
-  const holdMs = settled ? (m?.endMs ?? REVEAL_MS) : REVEAL_MS;
-  const elLast = last ? sNow - last.at : Infinity;
-  const revealing = !!last && elLast < holdMs;
+
+  // The reveal of each round runs from the round's own server timestamp. Picture and sound are both fired from the
+  // same timer callbacks, so the result appears on screen at the moment its sound plays.
+  useLayoutEffect(() => {
+    if (!m || !last || handled.current === last.at) return;
+    handled.current = last.at;
+    timers.current.forEach((t) => window.clearTimeout(t));
+    timers.current = [];
+    const final = m.status === "settled";
+    const key = last.at;
+    const p = Date.now() - (last.at - offset.current); // ms since this round was revealed, on this browser's clock
+    const hold = final ? m.endMs : m.revealMs;
+    const s: Stage["s"] = p < SHAKE_MS ? "shake" : final ? (p >= OVER_MS ? "over" : "show") : p < hold ? "show" : "idle";
+    setStage({ key, s, e: p < SHAKE_MS ? p : p - SHAKE_MS });
+    const at = (ms: number, fn: () => void) => {
+      const d = ms - p;
+      if (d >= 0) timers.current.push(window.setTimeout(fn, d));
+    };
+    PUMP_HITS.forEach((ms, i) => at(ms, () => rpsShake(i)));
+    at(SHAKE_MS, () => { setStage({ key, s: "show", e: 0 }); rpsReveal(); });
+    const meWon = mine ? (last.w == null ? null : last.w === mine) : null;
+    at(SHAKE_MS + 450, () => (last.w == null ? rpsTie() : rpsPoint(mine ? meWon === true : true)));
+    if (final) {
+      at(OVER_MS, () => {
+        setStage((cur) => ({ key, s: "over", e: cur?.key === key ? cur.e : 0 }));
+        if (m.winner == null || !mine) settle();
+        else if (m.winner === mine) bjWin();
+        else bjLose();
+      });
+    } else {
+      at(hold, () => { setStage((cur) => ({ key, s: "idle", e: cur?.key === key ? cur.e : 0 })); setOpen(true); });
+    }
+  }, [m, last, mine]);
+
+  // The next round opens at roundStart (server time).
+  useEffect(() => {
+    if (!m || m.roundStart == null || m.status !== "playing") return;
+    const d = m.roundStart - (Date.now() + offset.current);
+    if (d <= 0) { setOpen(true); return; }
+    setOpen(false);
+    const t = window.setTimeout(() => setOpen(true), d);
+    return () => window.clearTimeout(t);
+  }, [m?.roundStart, m?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const cur = last && stage && stage.key === last.at ? stage : last ? ({ key: last.at, s: "shake", e: 0 } as Stage) : null;
   const phase: "wait" | "ready" | "pick" | "shake" | "show" | "over" =
     !m || m.status === "waiting" || m.status === "cancelled" ? "wait"
-      : revealing ? (elLast < SHAKE_MS ? "shake" : "show")
-      : settled ? "over"
-      : sNow < (m.roundStart ?? 0) ? "ready" : "pick";
+      : cur?.s === "shake" ? "shake" : cur?.s === "show" ? "show" : cur?.s === "over" || settled ? "over"
+      : open ? "pick" : "ready";
 
-  // Score and history only count a round once its hands have been shown, so nothing is spoiled early.
-  const shown = rounds.filter((r) => sNow >= r.at + SHAKE_MS);
+  // A round only counts once its hands have been shown, so the score never spoils the reveal.
+  const shown = phase === "shake" ? rounds.slice(0, -1) : rounds;
   const scoreA = shown.filter((r) => r.w === "A").length;
   const scoreB = shown.filter((r) => r.w === "B").length;
-  const remain = m && phase === "pick" ? Math.max(0, (m.roundStart ?? 0) + m.pickMs - sNow) : 0;
-  const readyIn = m && phase === "ready" ? Math.max(0, (m.roundStart ?? 0) - sNow) : 0;
 
   const myMove = m && mine ? (chosen && chosen.round === m.roundNo ? chosen.move : m.myPick) : null;
   const iLocked = !!myMove || (mine === "A" ? m?.aLocked : mine === "B" ? m?.bLocked : false);
 
-  // Sound and timing for each round, all scheduled from the round's own server timestamp.
   useEffect(() => {
-    if (!m || !last) return;
-    const key = `${id}:${last.at}`;
-    if (played.current.has(key)) return;
-    played.current.add(key);
-    const el = Date.now() + offset.current - last.at;
-    const final = m.status === "settled";
-    if (el >= (final ? m.endMs : REVEAL_MS)) return;
-    const at = (ms: number, fn: () => void) => {
-      const d = ms - el;
-      if (d >= 0) timers.current.push(window.setTimeout(fn, d));
-    };
-    PUMP_HITS.forEach((ms, i) => at(ms, () => rpsShake(i)));
-    at(SHAKE_MS, rpsReveal);
-    const meWon = mine ? (last.w == null ? null : last.w === mine) : null;
-    at(SHAKE_MS + 450, () => (last.w == null ? rpsTie() : mine ? rpsPoint(meWon === true) : rpsPoint(true)));
-    if (final) {
-      at(SHAKE_MS + 1500, () => {
-        if (m.winner == null) settle();
-        else if (!mine) settle();
-        else if (m.winner === mine) bjWin();
-        else bjLose();
-      });
-    }
-  }, [m, last, id, mine]);
-
-  // Countdown ticks for the last five seconds of a pick, and for the three-two-one before round one.
-  const sec = phase === "pick" ? Math.ceil(remain / 1000) : phase === "ready" ? Math.ceil(readyIn / 1000) : 0;
-  useEffect(() => {
-    if (sec <= 0) return;
-    if (phase === "ready") tick(false);
-    else if (phase === "pick" && sec <= 5 && !iLocked) tick(true);
-  }, [sec, phase, iLocked]);
-
-  const proofRounds = shown;
-  useEffect(() => {
-    if (!settled || phase !== "over" || !proofRounds.length) return setCheck(null);
+    if (phase !== "over" || !shown.length) return setCheck(null);
     let stop = false;
-    void verifyRounds(proofRounds).then((r) => { if (!stop) setCheck(r); });
+    void verifyRounds(shown).then((r) => { if (!stop) setCheck(r); });
     return () => { stop = true; };
-  }, [settled, phase, proofRounds.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, shown.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function choose(move: Move) {
     if (!m || iLocked) return;
@@ -196,7 +236,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
   if (m) {
     if (m.status === "waiting") pill = "Waiting for opponent…";
     else if (m.status === "cancelled") pill = "Game cancelled";
-    else if (phase === "ready") pill = `Round ${m.roundNo} starts in ${Math.max(1, Math.ceil(readyIn / 1000))}`;
+    else if (phase === "ready") pill = `Round ${m.roundNo} · get ready`;
     else if (phase === "pick") pill = iLocked ? `Round ${m.roundNo} · waiting for the other player` : `Round ${m.roundNo} · choose your move`;
     else if (phase === "shake") pill = `Round ${last?.n} · rock, paper, scissors…`;
     else if (phase === "show" && last) pill = last.w == null ? `Round ${last.n} · tie, replaying` : `Round ${last.n} · ${last.w === "A" ? m.A?.name : m.B?.name} wins the round`;
@@ -204,24 +244,21 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
   }
 
   // What each hand shows: a fist until the reveal, then the real move.
-  const face = (seat: Seat): Move | "fist" => ((phase === "show" || phase === "over") && last ? (seat === "A" ? last.a : last.b) : "fist");
+  const revealed = phase === "show" || phase === "over";
+  const face = (seat: Seat): Move | "fist" => (revealed && last ? (seat === "A" ? last.a : last.b) : "fist");
   const handCls = (seat: Seat) => {
     if (phase === "shake") return "pump";
-    if ((phase === "show" || phase === "over") && last) {
-      if (last.w == null) return "show tie";
-      return last.w === seat ? "show win" : "show lose";
-    }
-    return phase === "pick" || phase === "ready" ? `idle${lockedOf(seat) ? " locked" : ""}` : "idle";
+    if (revealed && last) return last.w == null ? "show tie" : last.w === seat ? "show win" : "show lose";
+    return `idle${(phase === "pick" || phase === "ready") && lockedOf(seat) ? " locked" : ""}`;
   };
-  const e = phase === "shake" ? elLast : phase === "show" || phase === "over" ? Math.max(0, elLast - SHAKE_MS) : 0;
-  const ring = m && phase === "pick" ? Math.min(1, remain / m.pickMs) : 0;
-  const urgent = phase === "pick" && remain <= 5000 && !iLocked;
+  const discMode = phase === "pick" ? "pick" : phase === "ready" ? "ready" : "vs";
+  const discTarget = m ? (phase === "pick" ? m.roundStart! + m.pickMs : m.roundStart ?? 0) : 0;
 
   return (
     <div className="bj-modal" role="dialog" aria-modal="true" aria-label={`Rock Paper Scissors #${id}`} onMouseDown={(ev) => ev.target === ev.currentTarget && onClose()}>
       <div className="bj-game cf-game rps-game panel">
         <header className="bj-gh">
-          <span className="rps-logo" aria-hidden><RpsHand move="rock" size={26} /></span>
+          <span className="rps-logo" aria-hidden><RpsHand move="rock" up size={38} /></span>
           <h2>Rock Paper Scissors <span>#{id}</span></h2>
           <span className="bj-pot">Pot <svg className="sol" aria-hidden><use href="#sol" /></svg> {m ? sol(m.stake * 2) : "—"}</span>
           <button type="button" className="bj-x" onClick={onClose} aria-label="Close">×</button>
@@ -237,24 +274,18 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
             <div className="cf-center rps-center">
               <div className="rps-bo3">BEST OF 3</div>
               <div className={`rps-arena${phase === "pick" || phase === "ready" ? " calm" : ""}`}>
-                {(["A", "B"] as const).map((seat) => (
-                  <div key={seat} className={`rps-side ${seat}`}>
-                    <div
-                      key={`${seat}-${phase === "shake" ? "s" : phase === "show" || phase === "over" ? `r${last?.n}` : "i"}`}
-                      className={`rps-hand ${handCls(seat)}`}
-                      style={{ ["--e" as string]: e }}
-                    >
-                      <RpsHand move={m.status === "waiting" && seat === "B" ? "fist" : face(seat)} tone={seat} size={138} />
-                    </div>
-                    {(phase === "show" || phase === "over") && last && <b className={`rps-label ${last.w == null ? "tie" : last.w === seat ? "win" : "lose"}`}>{NAME[seat === "A" ? last.a : last.b]}</b>}
+                <div className="rps-side A">
+                  <div key={`A-${phase === "shake" ? "s" : revealed ? `r${last?.n}` : "i"}`} className={`rps-hand ${handCls("A")}`} style={{ ["--e" as string]: cur?.e ?? 0 }}>
+                    <RpsHand move={face("A")} tone="A" size={150} />
                   </div>
-                ))}
-                <div className={`rps-disc${urgent ? " urgent" : ""}`}>
-                  <svg viewBox="0 0 64 64" aria-hidden>
-                    <circle cx="32" cy="32" r="28" className="bg" />
-                    <circle cx="32" cy="32" r="28" className="fg" style={{ strokeDasharray: 176, strokeDashoffset: 176 * (1 - ring) }} />
-                  </svg>
-                  <b>{phase === "pick" ? Math.ceil(remain / 1000) : phase === "ready" ? Math.max(1, Math.ceil(readyIn / 1000)) : "VS"}</b>
+                  {revealed && last && <b className={`rps-label ${last.w == null ? "tie" : last.w === "A" ? "win" : "lose"}`}>{NAME[last.a]}</b>}
+                </div>
+                <Disc mode={discMode} target={discTarget} total={m.pickMs} offset={offset} locked={!!iLocked} />
+                <div className="rps-side B">
+                  <div key={`B-${phase === "shake" ? "s" : revealed ? `r${last?.n}` : "i"}`} className={`rps-hand ${handCls("B")}`} style={{ ["--e" as string]: cur?.e ?? 0 }}>
+                    <RpsHand move={m.status === "waiting" ? "fist" : face("B")} tone="B" size={150} />
+                  </div>
+                  {revealed && last && <b className={`rps-label ${last.w == null ? "tie" : last.w === "B" ? "win" : "lose"}`}>{NAME[last.b]}</b>}
                 </div>
               </div>
               <div className="rps-score" aria-live="polite">
@@ -265,7 +296,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
                   {shown.map((r) => (
                     <li key={r.n} className={r.w == null ? "tie" : mine && r.w === mine ? "win" : mine ? "lose" : ""}>
                       <small>R{r.n}</small>
-                      <RpsHand move={r.a} tone="A" size={20} /><em>vs</em><RpsHand move={r.b} tone="B" size={20} />
+                      <RpsHand move={r.a} tone="A" size={24} up /><em>vs</em><RpsHand move={r.b} tone="B" size={24} up />
                       <small>{r.w == null ? "Tie" : r.w === "A" ? m.A?.name : m.B?.name}</small>
                     </li>
                   ))}
@@ -298,7 +329,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
           <div className={`rps-pad${iLocked ? " locked" : ""}`} role="group" aria-label="Choose your move">
             {(["rock", "paper", "scissors"] as const).map((mv) => (
               <button key={mv} type="button" className={myMove === mv ? "on" : ""} disabled={iLocked} onClick={() => void choose(mv)}>
-                <RpsHand move={mv} tone={mine} size={74} />
+                <RpsHand move={mv} tone={mine} size={84} up />
                 <small>{NAME[mv]}</small>
               </button>
             ))}
@@ -329,9 +360,9 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
               First to 2 rounds wins and takes the pot minus the {m.feeBps / 100}% house fee. Ties replay the round. Three ties in a row end the match: whoever leads wins, and a level match is refunded in full with no fee.
               Anyone who does not pick in {PICK_MS / 1000} seconds gets a random move.
             </p>
-            {proofRounds.length > 0 ? (
+            {shown.length > 0 ? (
               <dl>
-                {proofRounds.map((r, i) => (
+                {shown.map((r, i) => (
                   <div key={r.n}>
                     <dt>Round {r.n}{check ? (check[i] ? " ✓ hashes match" : " ✗ mismatch") : ""}</dt>
                     <dd><code>{m.A?.name}: {r.a}:{r.aSalt}{r.aAuto ? " (auto)" : ""}</code><br /><code>{r.aHash}</code></dd>

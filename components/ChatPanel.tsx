@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Emoji, EMOJI_NAMES, EMOJIS, RichText } from "@/components/Emoji";
 import { Mark } from "@/components/Mark";
 import { formatTime, type ChatMessage } from "@/lib/game";
 import type { ChatPin } from "@/lib/types";
@@ -32,6 +33,7 @@ export function ChatPanel({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [rules, setRules] = useState(false);
+  const [picker, setPicker] = useState(false);
   const [replying, setReplying] = useState<{ id: number; name: string; text: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
@@ -186,7 +188,7 @@ export function ChatPanel({
                 {message.replyName && (
                   <div className="reply-quote"><b>@{message.replyName}</b> {message.replyText}</div>
                 )}
-                <p>{message.text}</p>
+                <p><RichText text={message.text} /></p>
               </div>
             </div>
         ))}
@@ -216,6 +218,22 @@ export function ChatPanel({
         </div>
       )}
 
+      {picker && (
+        <div className="em-pop" role="dialog" aria-label="Emoji picker">
+          <header><span>Solzino emojis</span></header>
+          <div className="em-grid">
+            {EMOJI_NAMES.map((n) => (
+              <button
+                key={n} type="button" title={`:${n}:`} aria-label={EMOJIS[n].label}
+                onClick={() => { setDraft((d) => (`${d}${d && !d.endsWith(" ") ? " " : ""}:${n}: `).slice(0, 180)); inputRef.current?.focus(); }}
+              >
+                <Emoji name={n} size={30} />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <form
         className="cf"
         onSubmit={(event) => {
@@ -232,6 +250,9 @@ export function ChatPanel({
           aria-label="Chat message"
           disabled={sending}
         />
+        <button type="button" className={`em-btn${picker ? " on" : ""}`} aria-label="Emoji" aria-expanded={picker} disabled={!seated} onClick={() => setPicker((v) => !v)}>
+          <Emoji name="cool" size={24} />
+        </button>
         <button type="submit" aria-label="Send" disabled={sending || !draft.trim()}>
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
             <path fill="#fff" d="M3 20l18-8L3 4v6l11 2-11 2z" />

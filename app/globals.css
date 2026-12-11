@@ -1151,24 +1151,20 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .bal button:hover{transform:scale(1.1) rotate(90deg)}
 
 /* ---- Jackpot stats ---- */
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.stat{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 8px 13px;border-radius:16px;border:1px solid rgba(165,135,255,.28);background:linear-gradient(180deg,rgba(124,92,255,.16),rgba(8,4,22,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.1);overflow:hidden}
-.sk{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
-.sv{display:flex;align-items:center;gap:5px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
-.sv .sol{width:16px;height:16px}
-.sb{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.06)}
-.sb u{display:block;height:100%;background:linear-gradient(90deg,#7c5cff,#c9b8ff);box-shadow:0 0 10px #8f72ff;transition:width .5s ease}
-.stat.hot{border-color:var(--ember);background:linear-gradient(180deg,rgba(255,107,107,.18),rgba(8,4,22,.7))}.stat.hot .sv{color:var(--ember)}.stat.hot .sb u{background:var(--ember);box-shadow:0 0 10px var(--ember)}
+.stats{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.stat{position:relative;display:inline-flex;align-items:center;gap:7px;padding:6px 14px;border-radius:999px;border:1px solid rgba(165,135,255,.3);background:linear-gradient(180deg,rgba(124,92,255,.14),rgba(255,255,255,.03));overflow:hidden;white-space:nowrap}
+.sk{font-size:12px;color:var(--muted);font-weight:600}
+.sv{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.sv .sol{width:13px;height:13px}
+.sb{position:absolute;left:14px;right:14px;bottom:0;height:2px;border-radius:2px;background:rgba(255,255,255,.06)}
+.sb u{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#7c5cff,#c9b8ff);box-shadow:0 0 8px #8f72ff;transition:width .5s ease}
+.stat.hot{border-color:var(--ember);background:rgba(255,107,107,.1)}.stat.hot .sv{color:var(--ember)}.stat.hot .sb u{background:var(--ember);box-shadow:0 0 8px var(--ember)}
 .stat.pop{animation:tickPop .28s ease-out}
-@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
 
 /* ---- Jackpot pointer ---- */
 .ptr{top:0;margin-left:-13px;border-left-width:13px;border-right-width:13px;border-top:20px solid #c9b8ff;z-index:4;filter:drop-shadow(0 0 10px rgba(167,139,255,1)) drop-shadow(0 2px 4px rgba(0,0,0,.7))}
 .ptr.b{top:auto;bottom:0;border-top:0;border-bottom:20px solid #c9b8ff}
 .beam{position:absolute;top:18px;bottom:18px;left:50%;width:2px;margin-left:-1px;z-index:3;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(201,184,255,.95) 20%,#fff 50%,rgba(201,184,255,.95) 80%,transparent);box-shadow:0 0 14px 3px rgba(150,112,255,.7)}
-.reel::before,.reel::after{content:"";position:absolute;top:0;bottom:0;width:22%;z-index:3;pointer-events:none}
-.reel::before{left:0;background:linear-gradient(90deg,rgba(2,1,7,.95),transparent)}
-.reel::after{right:0;background:linear-gradient(270deg,rgba(2,1,7,.95),transparent)}
 
 /* ---- Coinflip hero ---- */
 .cf-hero.bj-hero{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"brand brand" "bet sides" "quick create";gap:16px 20px;padding:22px;background:radial-gradient(500px 260px at 0% 0%,rgba(150,112,255,.35),transparent 70%),radial-gradient(400px 240px at 100% 100%,rgba(240,178,74,.14),transparent 70%),linear-gradient(180deg,#0a0520,#030110);border:1px solid rgba(165,135,255,.5)}

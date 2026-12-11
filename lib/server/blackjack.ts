@@ -436,6 +436,8 @@ export async function listMatches(did: string | null) {
     matches: rows.map((m) => ({
       id: m.id, stake: m.stake, players: m.b_did ? 2 : 1, status: m.status as "waiting" | "playing" | "settled",
       mine: seatOf(m, did) != null, seat: seatOf(m, did), creator: m.a_name, opponent: m.b_name,
+      creatorPid: m.a_pid, creatorHue: m.a_hue, creatorPfp: pfpFor(m.a_pid),
+      opponentPid: m.b_pid, opponentHue: m.b_hue, opponentPfp: pfpFor(m.b_pid),
     })),
   };
 }

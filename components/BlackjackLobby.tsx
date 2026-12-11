@@ -1,5 +1,6 @@
 "use client";
 
+import { DuoAvatars, type Duo } from "@/components/DuoAvatars";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BlackjackGame } from "@/components/BlackjackGame";
 import { useSolUsd } from "@/hooks/useSolUsd";
@@ -7,7 +8,7 @@ import { api } from "@/lib/api-client";
 import { payBlackjack } from "@/lib/bj-pay";
 import { getSession, setSession, useSession } from "@/lib/session";
 
-type Row = { id: number; stake: number; players: 1 | 2; status: "waiting" | "playing" | "settled"; mine: boolean };
+type Row = Duo & { id: number; stake: number; players: 1 | 2; status: "waiting" | "playing" | "settled"; mine: boolean };
 type Lobby = { minBet: number; maxBet: number; matches: Row[] };
 const L = 1_000_000_000;
 
@@ -157,7 +158,7 @@ export function BlackjackLobby({ initialOpen = null }: { initialOpen?: number | 
         <ul>
           {rows.map((m) => (
             <li key={m.id} className="bj-row">
-              <span className="bj-rico"><CardsIcon size={44} /></span>
+              <DuoAvatars m={m} />
               <div className="bj-rname"><b>Blackjack #{m.id}</b><small>{m.mine ? "Your match" : "Blackjack"}</small></div>
               <span className="bj-stake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{fmt(m.stake / L)}</span>
               <span className="bj-players" aria-label={`${m.players} of 2 players`}>

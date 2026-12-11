@@ -18,6 +18,23 @@ function SolIcon({ size = 15 }: { size?: number }) {
   );
 }
 
+function TrendIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 17l6-6 4 4 8-8" />
+      <path d="M15 7h6v6" />
+    </svg>
+  );
+}
+
+function GiftIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden fill="currentColor">
+      <path d="M20 7h-2.2A3 3 0 0 0 12 4.6 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3h8V7h2v4h8V8a1 1 0 0 0-1-1ZM9 7a1 1 0 1 1 0-2c.8 0 1.600.9 2 2H9Zm6 0h-2c.4-1.100 1.200-2 2-2a1 1 0 1 1 0 2ZM4 13v6a1 1 0 0 0 1 1h6v-7H4Zm9 0v7h6a1 1 0 0 0 1-1v-6h-7Z" />
+    </svg>
+  );
+}
+
 /** Hover shows USD; leave shows SOL. No broken attribute text. */
 function HoverMoney({ sol, signed = false, className = "" }: { sol: number; signed?: boolean; className?: string }) {
   const [showUsd, setShowUsd] = useState(false);
@@ -109,11 +126,11 @@ export function ProfileView({
           {pfp ? (
             <img src={pfp} alt="" className="pf-pfp" />
           ) : (
-            <Mark name={stats.name} hue={stats.hue} size={56} />
+            <Mark name={stats.name} hue={stats.hue} size={72} />
           )}
           <div>
             <h3>{stats.name}</h3>
-            <p>{stats.self ? "Your stats" : "Player stats"}</p>
+            <p><SolIcon size={20} /> {stats.self ? "Your stats" : "Player stats"}</p>
             {stats.self && (
               <label className="pf-upload">
                 Change photo
@@ -126,16 +143,18 @@ export function ProfileView({
 
         <div className="pf-card-metrics">
           <div className="pf-metric">
+            <SolIcon size={64} />
             <span className="pf-metric-label">
-              <SolIcon /> Solana wagered
+              <SolIcon size={22} /> Solana wagered
             </span>
             <strong>
               <HoverMoney sol={wagered} />
             </strong>
           </div>
-          <div className="pf-metric">
+          <div className={`pf-metric ${up ? "is-up" : "is-down"}`}>
+            <span className="pf-metric-mark" aria-hidden><TrendIcon /></span>
             <span className="pf-metric-label">
-              <SolIcon /> Net profit
+              <span className="pf-trend"><TrendIcon /></span> Net profit
             </span>
             <strong className={up ? "up" : "down"}>
               <HoverMoney sol={pnl} signed />
@@ -143,12 +162,11 @@ export function ProfileView({
           </div>
         </div>
 
-        <div role="tablist" aria-label="Chart game" style={{ display: "flex", gap: 6, margin: "0 0 8px" }}>
+        <div className="pf-games" role="tablist" aria-label="Chart game">
           {([["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"]] as const).map(([id, label]) => (
             <button
               key={id} type="button" role="tab" aria-selected={chartGame === id} onClick={() => setChartGame(id)}
-              style={{ padding: "4px 14px", borderRadius: 999, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",
-                border: "1px solid rgba(255,255,255,.18)", background: chartGame === id ? "rgba(124,92,255,.45)" : "transparent" }}
+              className={chartGame === id ? "on" : ""}
             >{label}</button>
           ))}
         </div>
@@ -161,7 +179,7 @@ export function ProfileView({
         )}
 
         {!stats.self && !stats.bot && !tipOpen && (
-          <button type="button" className="pf-tip-btn" onClick={() => setTipOpen(true)}>Tip</button>
+          <button type="button" className="pf-tip-btn" onClick={() => setTipOpen(true)}><GiftIcon /> Tip</button>
         )}
 
         {!stats.self && !stats.bot && tipOpen && (

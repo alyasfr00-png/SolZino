@@ -148,6 +148,7 @@ export function ChatPanel({
               <div className="bubble">
                 <div className="meta">
                   <b>
+                    {message.level != null && <span className={`lv-tag lv${Math.min(message.level, 8)}`} title={message.levelName}>{message.level}</span>}
                     {message.role === "owner" && <span className="owner-tag">Owner</span>}
                     {message.you ? `${message.name} · you` : message.name}
                   </b>

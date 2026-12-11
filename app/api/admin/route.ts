@@ -4,6 +4,7 @@ import { ApiError } from "@/lib/server/config";
 import { adminStats, forceWinState, setForcedWinner, banChat, banUser, getChatPin, isMaintenance, listBans, muteChat, payoutIssues, retryPayout, setMaintenance, unbanChat, unbanUser, unmuteChat, unpinChat } from "@/lib/server/engine";
 import { ownerOverview } from "@/lib/server/owner";
 import { readJson, respond } from "@/lib/server/http";
+import { growthAdmin, setGrowthSettings, setReferrer } from "@/lib/server/growth";
 import { getRewardSettings, setRewardSettings } from "@/lib/server/rewards";
 
 const fails = new Map<string, { n: number; until: number }>();
@@ -30,7 +31,7 @@ export function GET(req: Request) {
     let houseLamports: number | null = null;
     try { houseLamports = await chain.houseLamports(); } catch { houseLamports = null; }
     const o = ownerOverview();
-    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), problems: o.payouts, chatMutes: o.mutes, chatBans: o.bans, pin: getChatPin(), houseLamports, houseAddress: chain.houseAddress(), rewards: getRewardSettings(), forceWin: forceWinState() };
+    return { ...adminStats(), bans: listBans(), payouts: payoutIssues(), problems: o.payouts, chatMutes: o.mutes, chatBans: o.bans, pin: getChatPin(), houseLamports, houseAddress: chain.houseAddress(), rewards: getRewardSettings(), growth: growthAdmin(), forceWin: forceWinState() };
   });
 }
 
@@ -67,6 +68,14 @@ export function POST(req: Request) {
     }
     if (action === "rewards-restart") {
       return { ok: true, rewards: setRewardSettings({ startAt: Date.now() }) };
+    }
+    if (action === "growth") {
+      setGrowthSettings({ levels: body.levels, rakebackEnabled: body.rakebackEnabled, affiliateEnabled: body.affiliateEnabled, affiliateBps: body.affiliateBps });
+      return { ok: true };
+    }
+    if (action === "set-referrer") {
+      setReferrer(String(body.pid ?? ""), String(body.ref ?? ""));
+      return { ok: true };
     }
     if (action === "retry-payout") {
       const roundId = Number(body.roundId);

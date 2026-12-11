@@ -152,6 +152,8 @@ export function useServerTable() {
       pid: c.pid,
       pfp: c.pfp ?? null,
       role: c.role ?? null,
+      level: c.level,
+      levelName: c.levelName,
       rowId: c.id,
       replyTo: c.replyTo != null ? String(c.replyTo) : null,
       replyName: c.replyName ?? null,

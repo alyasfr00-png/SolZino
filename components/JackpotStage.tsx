@@ -381,11 +381,11 @@ export function JackpotStage({
               <span className="ico"><svg className="sol" aria-hidden><use href="#sol" /></svg></span>
               <span id="sPot">{formatSol(pot)}</span>
             </div>
-            <div className="pills">
-              <span className="pill">{ordered.length} {ordered.length === 1 ? "player" : "players"}</span>
-              <span className={`pill${hot ? " hot" : ""}${pop ? " pop" : ""}`}>Time<b>{clock}</b></span>
-              <span className="pill">Your wager<b>{formatSol(yourWager)}</b></span>
-              <span className="pill">Your chance<b>{formatChance(yourChance)}</b></span>
+            <div className="stats">
+              <div className="stat"><span className="sk">Players</span><b className="sv">{ordered.length}</b><i className="sb"><u style={{ width: `${Math.min(100, ordered.length * 20)}%` }} /></i></div>
+              <div className={`stat${hot ? " hot" : ""}${pop ? " pop" : ""}`}><span className="sk">Time</span><b className="sv">{clock}</b><i className="sb"><u style={{ width: phase === "betting" && running ? `${Math.max(0, Math.min(100, (remainMs / 50000) * 100))}%` : "0%" }} /></i></div>
+              <div className="stat"><span className="sk">Your wager</span><b className="sv"><svg className="sol" aria-hidden><use href="#sol" /></svg>{formatSol(yourWager)}</b><i className="sb"><u style={{ width: yourWager > 0 ? "100%" : "0%" }} /></i></div>
+              <div className="stat"><span className="sk">Your chance</span><b className="sv">{formatChance(yourChance)}</b><i className="sb"><u style={{ width: `${Math.min(100, yourChance * 100)}%` }} /></i></div>
             </div>
             <form onSubmit={async (event) => {
               event.preventDefault();
@@ -422,7 +422,7 @@ export function JackpotStage({
           </div>
         </div>
         <div className={stage != null || phase === "reveal" ? "reel landed" : "reel"} ref={reelRef} aria-live="polite">
-          <span className="ptr" />
+          <span className="ptr" /><span className="ptr b" /><span className="beam" />
           <span className="flash" ref={flashRef} />
           {phase === "hashed" && <p className="hash-banner">Block hashed</p>}
           <div

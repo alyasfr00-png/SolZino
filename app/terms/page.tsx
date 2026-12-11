@@ -26,7 +26,7 @@ export default function Terms() {
         <p><strong>Coinflip.</strong> A 50/50 match between two players for the same stake. The creator picks heads or tails and the joiner gets the other side. The winner takes the pot minus the house fee. A match that is still waiting for an opponent can be cancelled by its creator for a full refund.</p>
       </Section>
       <Section title="3. House edge and fees">
-        <p>Solzino keeps a <strong>10% fee</strong> on the pot of a won jackpot round, blackjack match or coinflip. The winner receives the other 90%. A blackjack tie is refunded in full with no fee. There are no deposit fees from us. Solana network fees apply to your own transactions and are paid to the network, not to us.</p>
+        <p>Solzino keeps a <strong>10% fee</strong> on the pot of a won jackpot round, blackjack match, coinflip or Rock Paper Scissors match. The winner receives the other 90%. A blackjack tie is refunded in full with no fee. There are no deposit fees from us. Solana network fees apply to your own transactions and are paid to the network, not to us.</p>
       </Section>
       <Section title="4. Account and wallet rules">
         <ul>

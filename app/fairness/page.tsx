@@ -42,6 +42,11 @@ n      = first 32 bits of digest, as an integer
 result = heads if n is even, tails if n is odd`}</pre>
         <p>2^32 is even, so heads and tails are each exactly 50%. The creator&apos;s side is chosen before the opponent joins, and the server cannot change its seed after committing.</p>
       </Section>
+      <Section title="Rock Paper Scissors">
+        <p>Each round, both players lock a move. The server stores SHA-256 of the move and a random salt at that moment, and both moves open together, so nobody can see or change theirs. After each round the moves and salts are shown and your browser checks every hash.</p>
+        <pre>{`commit = SHA-256("<move>:<salt>")`}</pre>
+        <p>First to 2 rounds wins. A player who does not pick in 15 seconds gets a random move, marked as auto in the proof.</p>
+      </Section>
       <Section title="Check a past result yourself">
         <ol className="info-steps">
           <li>Open a finished round or match. Its seed, block hash (jackpot) or client seeds (blackjack and coinflip) are shown.</li>

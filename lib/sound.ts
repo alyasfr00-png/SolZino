@@ -366,3 +366,69 @@ export function coinRattle(k: number) {
   tone(3300 + s * 600, 0.07 * (0.5 + s), 0.05 * s, "sine", { attack: 0.002 });
   noise(0.025, 0.12 * s, { from: 3600, q: 1.5 });
 }
+
+/* ---------- rock paper scissors ---------- */
+
+/** One fist pump: a low thump with a short air swish. `beat` is 0, 1, 2 and each is a little higher. */
+export function rpsShake(beat: number) {
+  unlockAudio();
+  const play = () => {
+    tone(150 + beat * 38, 0.16, 0.16, "sine", { slideTo: 70 + beat * 14 });
+    tone(420 + beat * 90, 0.06, 0.05, "triangle");
+    noise(0.12, 0.08, { from: 900 + beat * 500, to: 3200, q: 0.8 });
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** The hands snap open to their moves: a crack and a bright whoosh. */
+export function rpsReveal() {
+  unlockAudio();
+  const play = () => {
+    noise(0.09, 0.2, { from: 2600, type: "highpass", q: 0.6 });
+    tone(220, 0.22, 0.14, "square", { slideTo: 110 });
+    tone(880, 0.25, 0.06, "sine", { slideTo: 1760 });
+    noise(0.35, 0.09, { from: 500, to: 5200, q: 0.7 });
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** A tied round: two matching soft clinks, then a low hum. */
+export function rpsTie() {
+  unlockAudio();
+  const play = () => {
+    tone(660, 0.22, 0.08, "triangle");
+    later(130, () => tone(660, 0.22, 0.08, "triangle"));
+    later(300, () => tone(330, 0.4, 0.07, "sine"));
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** Won the round: a quick rising two-note chirp. */
+export function rpsPoint(won: boolean) {
+  unlockAudio();
+  const play = () => {
+    if (won) {
+      tone(660, 0.14, 0.09, "triangle");
+      later(110, () => tone(990, 0.28, 0.09, "triangle"));
+    } else {
+      tone(330, 0.16, 0.09, "triangle");
+      later(110, () => tone(220, 0.32, 0.09, "sawtooth", { slideTo: 150 }));
+    }
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}
+
+/** A move is locked in: a short latch click. */
+export function rpsLock() {
+  unlockAudio();
+  const play = () => {
+    tone(520, 0.05, 0.08, "square");
+    later(60, () => tone(780, 0.09, 0.07, "triangle"));
+  };
+  if (ctx?.state === "running") play();
+  else if (ctx) void ctx.resume().then(play);
+}

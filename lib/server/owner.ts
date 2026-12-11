@@ -1,9 +1,10 @@
 import { failedPayouts as bjFailed } from "./blackjack";
 import { failedPayouts as cfFailed } from "./coinflip";
+import { failedPayouts as rpsFailed } from "./rps";
 import { listChatBans, listChatMutes, payoutIssues } from "./engine";
 
 export type PayoutProblem = {
-  game: "jackpot" | "blackjack" | "coinflip";
+  game: "jackpot" | "blackjack" | "coinflip" | "rps";
   label: string;
   player: string;
   lamports: number;
@@ -16,7 +17,7 @@ export function payoutProblems(): PayoutProblem[] {
   const jackpot = payoutIssues().map((p): PayoutProblem => ({
     game: "jackpot", label: `Jackpot round ${p.id}`, player: p.winner ?? "unknown", lamports: p.payout, status: p.status, error: p.error,
   }));
-  const others = [...bjFailed(), ...cfFailed()].map((p): PayoutProblem => ({
+  const others = [...bjFailed(), ...cfFailed(), ...rpsFailed()].map((p): PayoutProblem => ({
     game: p.game, label: p.label, player: p.player, lamports: p.lamports, status: p.status, error: null,
   }));
   return [...jackpot, ...others].sort((a, b) => Number(b.status === "failed") - Number(a.status === "failed"));

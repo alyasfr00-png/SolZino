@@ -33,6 +33,14 @@ export default function How() {
           <li><strong>Payout.</strong> The winner gets the pot minus 10%, sent to their wallet after the flip animation ends. Cancel a waiting match any time for a full refund.</li>
         </ol>
       </Section>
+      <Section title="Rock Paper Scissors: best of 3">
+        <ol className="info-steps">
+          <li><strong>Create or join.</strong> Open a game with a stake, or join one from the lobby. Both players pay the same stake.</li>
+          <li><strong>Pick in 15 seconds.</strong> Each round you lock rock, paper or scissors. Moves open together. No pick means a random move.</li>
+          <li><strong>First to 2 rounds.</strong> Ties replay the round. Three ties in a row end it: the leader wins, and a level match is refunded with no fee.</li>
+          <li><strong>Payout.</strong> The winner gets the pot minus 10%, sent after the final reveal animation ends.</li>
+        </ol>
+      </Section>
       <Section title="Money in, money out">
         <ul>
           <li>Sign in with Privy to get a Solana wallet.</li>

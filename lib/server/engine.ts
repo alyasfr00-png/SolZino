@@ -778,6 +778,18 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     });
   } catch { /* the coinflip table does not exist until the first flip */ }
 
+  // Rock Paper Scissors: a drawn match returns both stakes, so it counts as zero.
+  let rpsHistory: { at: number; d: number }[] = [];
+  try {
+    rpsHistory = all<{ a_pid: string; stake: number; winner: string | null; payout: number | null; at: number | null }>(
+      `SELECT a_pid, stake, winner, payout, settled_at AS at FROM rps_matches
+       WHERE status = 'settled' AND (a_pid = ? OR b_pid = ?) ORDER BY settled_at ASC, id ASC`, pid, pid,
+    ).map((m) => {
+      const seat = m.a_pid === pid ? "A" : "B";
+      return { at: m.at ?? 0, d: m.winner == null ? 0 : m.winner === seat ? (m.payout ?? 0) - m.stake : -m.stake };
+    });
+  } catch { /* the table does not exist until the first game */ }
+
   return {
     pid, name: user?.name ?? seen!.name, hue: user?.hue ?? seen!.hue, bot: pid.startsWith("bot_"), self,
     wagered: played.wagered, won: wins.won, pnl: wins.won - played.wagered, rounds: played.rounds, wins: wins.wins,
@@ -788,6 +800,7 @@ export function profile(pid: string, viewerDid: string | null): ProfileStats {
     history,
     bjHistory,
     cfHistory,
+    rpsHistory,
   };
 }
 
@@ -1014,7 +1027,7 @@ export type TxItem = {
   id: string;
   kind: "bet" | "win" | "refund" | "deposit" | "cashout" | "tip_in" | "credit";
   /** Which game the movement belongs to; null for deposits, cash-outs and tips. */
-  game: "jackpot" | "blackjack" | "coinflip" | null;
+  game: "jackpot" | "blackjack" | "coinflip" | "rps" | null;
   label: string;
   lamports: number; // signed: negative = money out of the player
   at: number;
@@ -1029,6 +1042,7 @@ export type TxItem = {
 
 export type TxDetail =
   | { type: "cf"; match: number; side: "heads" | "tails"; result: "heads" | "tails"; won: boolean; opponent: string | null }
+  | { type: "rps"; match: number; rounds: { me: string; them: string; won: boolean | null }[]; won: boolean | null; opponent: string | null }
   | { type: "bj"; match: number; mine: { r: string; s: string }[]; theirs: { r: string; s: string }[]; myTotal: number; theirTotal: number; outcome: "win" | "loss" | "push"; opponent: string | null };
 
 export type TxCard = {
@@ -1067,8 +1081,23 @@ function bjDetail(did: string, matchId: number): TxDetail | null {
   } catch { return null; }
 }
 
+/** Settled Rock Paper Scissors result for this player, once the last reveal has finished. */
+function rpsDetail(did: string, matchId: number): TxDetail | null {
+  try {
+    const m = one<{ a_did: string; b_did: string | null; a_name: string; b_name: string | null; rounds: string; winner: string | null; status: string; settled_at: number | null }>(
+      "SELECT a_did, b_did, a_name, b_name, rounds, winner, status, settled_at FROM rps_matches WHERE id = ?", matchId);
+    if (!m || m.status !== "settled" || Date.now() < (m.settled_at ?? 0) + 6000) return null;
+    const seat = m.a_did === did ? "A" : m.b_did === did ? "B" : null;
+    if (!seat) return null;
+    const rounds = (JSON.parse(m.rounds) as { a: string; b: string; w: string | null }[]).map((r) => ({
+      me: seat === "A" ? r.a : r.b, them: seat === "A" ? r.b : r.a, won: r.w == null ? null : r.w === seat,
+    }));
+    return { type: "rps", match: matchId, rounds, won: m.winner == null ? null : m.winner === seat, opponent: (seat === "A" ? m.b_name : m.a_name) ?? null };
+  } catch { return null; }
+}
+
 /** Stake rows carry no match id, so find the player's match that was created or joined right then. */
-function matchNear(table: "cf_matches" | "bj_matches", did: string, at: number): number | null {
+function matchNear(table: "cf_matches" | "bj_matches" | "rps_matches", did: string, at: number): number | null {
   try {
     const r = one<{ id: number }>(
       `SELECT id FROM ${table}
@@ -1199,6 +1228,40 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
       items.push({ id: `l${l.id}`, game: "coinflip", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null, detail: cfMatch != null ? cfDetail(did, cfMatch) : null });
     }
   } catch { /* the ledger is always there; nothing special to do */ }
+
+  // Rock Paper Scissors: stake paid, winnings or refund received, voucher stake returned.
+  try {
+    for (const l of all<{ id: number; kind: string; lamports: number; ref: string; at: number }>(
+      `SELECT id, kind, lamports, ref, at FROM ledger
+       WHERE did = ? AND kind IN ('rps_pay','rps_stake','rps_payout','rps_credit','rps_tip_refund','tip_wager')
+       ORDER BY id DESC LIMIT ?`, did, cap,
+    )) {
+      let matchId: number | null = null;
+      let label = "";
+      let kind: TxItem["kind"] = "bet";
+      let sig: string | null = null;
+      if (l.kind === "rps_pay") { label = "Rock Paper Scissors stake"; sig = l.ref.length > 32 ? l.ref : null; }
+      else if (l.kind === "rps_stake") { label = "Rock Paper Scissors stake"; }
+      else if (l.kind === "tip_wager") {
+        if (!l.ref.startsWith("rpstw-")) continue;
+        label = "Rock Paper Scissors stake (voucher)";
+      } else if (l.kind === "rps_tip_refund") {
+        const m = /^rpsr(\d+)/.exec(l.ref);
+        matchId = m ? Number(m[1]) : null;
+        label = "Rock Paper Scissors stake returned to vouchers"; kind = "refund";
+      } else {
+        const pid = /^rpsp(\d+)/.exec(l.ref);
+        const pay = pid ? one<{ match_id: number; kind: string; sig: string | null }>("SELECT match_id, kind, sig FROM rps_payouts WHERE id = ?", Number(pid[1])) : undefined;
+        matchId = pay?.match_id ?? null;
+        sig = l.kind === "rps_payout" ? pay?.sig ?? null : null;
+        kind = pay?.kind === "refund" ? "refund" : "win";
+        label = kind === "refund" ? "Rock Paper Scissors refund" : "Rock Paper Scissors win";
+      }
+      const rpsMatch = matchId ?? (l.kind === "rps_pay" || l.kind === "rps_stake" || l.kind === "tip_wager" ? matchNear("rps_matches", did, l.at) : null);
+      if (matchId != null) label += ` #${matchId}`;
+      items.push({ id: `l${l.id}`, game: "rps", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null, detail: rpsMatch != null ? rpsDetail(did, rpsMatch) : null });
+    }
+  } catch { /* nothing special to do */ }
 
   for (const w of all<{ id: number; lamports: number; status: string; sig: string | null; at: number }>(
     "SELECT id, lamports, status, sig, at FROM withdrawals WHERE did = ? ORDER BY id DESC LIMIT ?", did, cap,

@@ -12,12 +12,13 @@ type Card = {
   wager: number; payout: number; pot: number; chance: number;
 };
 type Item = {
-  id: string; kind: string; game: "jackpot" | "blackjack" | "coinflip" | null; label: string; lamports: number; at: number;
+  id: string; kind: string; game: "jackpot" | "blackjack" | "coinflip" | "rps" | null; label: string; lamports: number; at: number;
   status: "done" | "pending" | "failed"; sig: string | null; round: number | null; card: Card | null; detail?: Detail | null;
 };
 type MiniCard = { r: string; s: string };
 type Detail =
   | { type: "cf"; match: number; side: "heads" | "tails"; result: "heads" | "tails"; won: boolean; opponent: string | null }
+  | { type: "rps"; match: number; rounds: { me: string; them: string; won: boolean | null }[]; won: boolean | null; opponent: string | null }
   | { type: "bj"; match: number; mine: MiniCard[]; theirs: MiniCard[]; myTotal: number; theirTotal: number; outcome: "win" | "loss" | "push"; opponent: string | null };
 
 const GLYPH: Record<string, string> = { S: "\u2660", H: "\u2665", D: "\u2666", C: "\u2663" };
@@ -39,6 +40,17 @@ function DetailView({ d }: { d: Detail }) {
       </span>
     );
   }
+  if (d.type === "rps") {
+    const icon: Record<string, string> = { rock: "\u270A", paper: "\u270B", scissors: "\u270C\uFE0F" };
+    return (
+      <span className={`tx-detail ${d.won == null ? "" : d.won ? "won" : "lost"}`}>
+        <span>
+          {d.rounds.map((r, i) => <span key={i} style={{ marginRight: 8 }}>{icon[r.me]} vs {icon[r.them]}</span>)}
+          {d.won == null ? "Drawn, stakes returned" : d.won ? "Won" : "Lost"}{d.opponent ? ` vs ${d.opponent}` : ""}.
+        </span>
+      </span>
+    );
+  }
   const word = d.outcome === "win" ? "Won" : d.outcome === "push" ? "Push" : "Lost";
   return (
     <span className={`tx-detail bj ${d.outcome}`}>
@@ -55,7 +67,7 @@ export function TransactionList() {
   const [items, setItems] = useState<Item[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [card, setCard] = useState<Card | null>(null);
-  const [tab, setTab] = useState<"all" | "jackpot" | "blackjack" | "coinflip">("all");
+  const [tab, setTab] = useState<"all" | "jackpot" | "blackjack" | "coinflip" | "rps">("all");
 
   useEffect(() => {
     let stop = false;
@@ -74,7 +86,7 @@ export function TransactionList() {
       {!err && items == null && <p className="small">Loading...</p>}
       {items && items.length > 0 && (
         <div role="tablist" aria-label="Game" style={{ display: "flex", gap: 6, margin: "4px 0 2px" }}>
-          {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"]] as const).map(([id, label]) => (
+          {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"], ["rps", "Rock Paper Scissors"]] as const).map(([id, label]) => (
             <button
               key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
               style={{ padding: "4px 12px", borderRadius: 999, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",

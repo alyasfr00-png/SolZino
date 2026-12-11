@@ -4,7 +4,7 @@ import { InfoPage } from "@/components/info/InfoPage";
 export const metadata: Metadata = { title: "FAQ | Solzino" };
 
 const QA: [string, React.ReactNode][] = [
-  ["What does Solzino charge?", "A 10% fee on the pot of a won jackpot round, blackjack match or coinflip. A blackjack tie is refunded with no fee. Solana network fees are separate."],
+  ["What does Solzino charge?", "A 10% fee on the pot of a won jackpot round, blackjack match, coinflip or Rock Paper Scissors match. A blackjack tie or a drawn Rock Paper Scissors match is refunded with no fee. Solana network fees are separate."],
   ["Can the casino rig a result?", <>No. Seeds are committed before play and revealed after, and a future block hash or the players&apos; own seeds feed in. See <a href="/fairness">Provably fair</a>.</>],
   ["Do I need a wallet?", "Signing in with Privy can create a Solana wallet for you. You can also withdraw to any Solana address."],
   ["What is the minimum bet?", "0.001 SOL. The maximum is set by the site and shown in the game."],

@@ -241,7 +241,7 @@ export default function AdminPage() {
 
       {tab === "payouts" && <section style={{ marginBottom: 32 }}>
         <h2>All games: payouts not delivered</h2>
-        <p style={{ color: "#9a92ba" }}>Jackpot, Blackjack and Coinflip. Failed ones retry on their own every few seconds.</p>
+        <p style={{ color: "#9a92ba" }}>Jackpot, Blackjack, Coinflip and Rock Paper Scissors. Failed ones retry on their own every few seconds.</p>
         {stats.problems.length === 0 ? <p style={{ color: "#9a92ba" }}>Nothing stuck.</p> : (
           <ul style={{ listStyle: "none", padding: 0 }}>
             {stats.problems.map((p, i) => (
@@ -315,7 +315,7 @@ export default function AdminPage() {
 
       {tab === "overview" && <section style={{ marginBottom: 32 }}>
         <h2>Maintenance</h2>
-        <p style={{ color: "#9a92ba" }}>When on, betting, joining Blackjack or Coinflip, and tips are paused for everyone, and a banner shows on the site. Games already in progress finish and pay out.</p>
+        <p style={{ color: "#9a92ba" }}>When on, betting, joining Blackjack, Coinflip or Rock Paper Scissors, and tips are paused for everyone, and a banner shows on the site. Games already in progress finish and pay out.</p>
         <button type="button" onClick={() => act({ action: "maintenance", on: !stats.maintenance })} style={{ padding: "10px 18px", borderRadius: 10, background: stats.maintenance ? "#3a1a1a" : "#1a3a2a", color: "#fff", border: "1px solid #444", fontWeight: 700 }}>
           {stats.maintenance ? "Turn off" : "Turn on"}
         </button>

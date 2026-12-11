@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/server/config";
 import { adminStats, forceWinState, setForcedWinner, banChat, banUser, getChatPin, isMaintenance, listBans, muteChat, payoutIssues, retryPayout, setMaintenance, unbanChat, unbanUser, unmuteChat, unpinChat } from "@/lib/server/engine";
 import { ownerOverview } from "@/lib/server/owner";
 import { readJson, respond } from "@/lib/server/http";
-import { growthAdmin, setGrowthSettings, setReferrer } from "@/lib/server/growth";
+import { growthAdmin, setGrowthSettings, setLevelGrant, setReferrer } from "@/lib/server/growth";
 import { getRewardSettings, setRewardSettings } from "@/lib/server/rewards";
 
 const fails = new Map<string, { n: number; until: number }>();
@@ -71,6 +71,10 @@ export function POST(req: Request) {
     }
     if (action === "growth") {
       setGrowthSettings({ levels: body.levels, rakebackEnabled: body.rakebackEnabled, affiliateEnabled: body.affiliateEnabled, affiliateBps: body.affiliateBps });
+      return { ok: true };
+    }
+    if (action === "set-level") {
+      setLevelGrant(String(body.pid ?? ""), body.level);
       return { ok: true };
     }
     if (action === "set-referrer") {

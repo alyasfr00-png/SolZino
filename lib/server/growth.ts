@@ -101,6 +101,48 @@ export function levelIndex(wageredLamports: number, s: GrowthSettings) {
   return idx;
 }
 
+/* ---------- levels given by hand ---------- */
+
+const GRANTS = "level_grants";
+
+/** pid -> level number (1-based) the owner gave that player. A player keeps whichever is higher, given or earned. */
+export function getGrants(): Record<string, number> {
+  const row = one<{ value: string }>("SELECT value FROM settings WHERE key = ?", GRANTS);
+  if (!row) return {};
+  try { return JSON.parse(row.value) as Record<string, number>; } catch { return {}; }
+}
+
+function effIndex(pid: string, wagered: number, s: GrowthSettings, grants = getGrants()) {
+  const earned = levelIndex(wagered, s);
+  const given = Math.min(s.levels.length, Math.max(0, Math.floor(Number(grants[pid] ?? 0)))) - 1;
+  return Math.max(earned, given);
+}
+
+/** level 0 clears the grant. */
+export function setLevelGrant(pid: string, level: unknown) {
+  ready();
+  const p = pid.trim();
+  const user = one<{ pid: string }>("SELECT pid FROM users WHERE pid = ?", p);
+  if (!user) throw new ApiError("Unknown player.");
+  const n = Math.floor(Number(level));
+  const s = getGrowthSettings();
+  if (!Number.isFinite(n) || n < 0 || n > s.levels.length) throw new ApiError(`Level must be 0 (clear) to ${s.levels.length}.`);
+  const g = getGrants();
+  if (n === 0) delete g[p]; else g[p] = n;
+  const json = JSON.stringify(g);
+  run("INSERT INTO settings(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = ?", GRANTS, json, json);
+}
+
+export function listGrants() {
+  ready();
+  const s = getGrowthSettings();
+  const g = getGrants();
+  return Object.entries(g).map(([pid, n]) => {
+    const u = one<{ name: string }>("SELECT name FROM users WHERE pid = ?", pid);
+    return { pid, name: u?.name ?? pid, level: n, levelName: s.levels[Math.min(n, s.levels.length) - 1]?.name ?? "" };
+  });
+}
+
 const tableExists = (name: string) => !!one("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name);
 
 /** One row per player per wager: jackpot bets plus both sides of every started coinflip and blackjack match. */
@@ -143,9 +185,10 @@ export function wageredFor(pids: string[]): Map<string, number> {
 export function levelsFor(pids: string[]): Map<string, { n: number; name: string }> {
   const s = getGrowthSettings();
   const w = wageredFor(pids);
+  const grants = getGrants();
   const out = new Map<string, { n: number; name: string }>();
   for (const pid of new Set(pids)) {
-    const i = levelIndex(w.get(pid) ?? 0, s);
+    const i = effIndex(pid, w.get(pid) ?? 0, s, grants);
     out.set(pid, { n: i + 1, name: s.levels[i].name });
   }
   return out;
@@ -164,7 +207,7 @@ const claimedOf = (did: string, kind: string) =>
   Number(one<{ s: number | null }>("SELECT SUM(lamports) AS s FROM ledger WHERE did = ? AND kind = ?", did, kind)?.s ?? 0);
 
 function money(did: string, pid: string, s: GrowthSettings, wagered: number) {
-  const lv = s.levels[levelIndex(wagered, s)];
+  const lv = s.levels[effIndex(pid, wagered, s)];
   const rbEarned = s.rakebackEnabled ? Math.floor((feeOf(pid) * lv.rakebackBps) / 10_000) : 0;
   const rbClaimed = claimedOf(did, "rakeback");
   const afEarned = s.affiliateEnabled ? Math.floor((refFeeOf(pid) * s.affiliateBps) / 10_000) : 0;
@@ -182,7 +225,7 @@ export function growthView(did: string) {
   if (!user) throw new ApiError("Unknown player.", 404);
   const s = getGrowthSettings();
   const wagered = wageredFor([user.pid]).get(user.pid) ?? 0;
-  const i = levelIndex(wagered, s);
+  const i = effIndex(user.pid, wagered, s);
   const next = s.levels[i + 1] ?? null;
   const cur = s.levels[i];
   const m = money(did, user.pid, s, wagered);
@@ -259,6 +302,7 @@ export function growthAdmin() {
      GROUP BY r.pid ORDER BY n DESC LIMIT 10`);
   return {
     settings: getGrowthSettings(),
+    grants: listGrants(),
     rakebackPaid: paid("rakeback"),
     affiliatePaid: paid("affiliate"),
     referred: Number(one<{ n: number }>("SELECT COUNT(*) AS n FROM users WHERE ref_by IS NOT NULL")?.n ?? 0),

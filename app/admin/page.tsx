@@ -29,6 +29,7 @@ type Stats = {
   rewards: { prizes: [string, string, string]; days: number; startAt: number };
   growth: {
     settings: { levels: { name: string; minSol: number; rakebackBps: number }[]; rakebackEnabled: boolean; affiliateEnabled: boolean; affiliateBps: number };
+    grants: { pid: string; name: string; level: number; levelName: string }[];
     rakebackPaid: number; affiliatePaid: number; referred: number;
     topReferrers: { pid: string; name: string; n: number; earned: number }[];
   };
@@ -51,6 +52,9 @@ export default function AdminPage() {
   const [grSaved, setGrSaved] = useState(false);
   const [refPid, setRefPid] = useState("");
   const [refBy, setRefBy] = useState("");
+  const [lvPid, setLvPid] = useState("");
+  const [lvNum, setLvNum] = useState("1");
+  const [tab, setTab] = useState<"overview" | "payouts" | "players" | "growth" | "rewards">("overview");
 
   async function load(k = key) {
     setErr(null);
@@ -116,7 +120,15 @@ export default function AdminPage() {
         <Stat label="House wallet" value={stats.houseLamports == null ? "unknown" : `${(stats.houseLamports / L).toFixed(4)} SOL`} />
       </div>
 
-      {rw && (
+      <div className="adm-tabs" style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "0 0 24px", padding: 5, borderRadius: 14, background: "#140a28", border: "1px solid #2a1a50", width: "fit-content", maxWidth: "100%" }}>
+        {([["overview", "Overview"], ["payouts", "Payouts"], ["players", "Players & chat"], ["growth", "Levels & affiliate"], ["rewards", "Wager race"]] as const).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setTab(id)} style={{ padding: "9px 16px", borderRadius: 10, border: 0, fontWeight: 700, fontSize: 14, cursor: "pointer", color: tab === id ? "#fff" : "#9a92ba", background: tab === id ? "linear-gradient(180deg,#8f72ff,#5f3de8)" : "transparent" }}>
+            {label}{id === "payouts" && stats.problems.length > 0 ? ` (${stats.problems.length})` : ""}
+          </button>
+        ))}
+      </div>
+
+      {tab === "rewards" && rw && (
         <section style={{ marginBottom: 32 }}>
           <h2>Rewards (wager race)</h2>
           <p style={{ color: "#9a92ba" }}>Top 3 by total wagered in each period win these prizes. Periods repeat back to back from the start time. Prizes are shown on the Rewards page; you pay them out yourself.</p>
@@ -150,7 +162,7 @@ export default function AdminPage() {
         </section>
       )}
 
-      {gr && (
+      {tab === "growth" && gr && (
         <section style={{ marginBottom: 32 }}>
           <h2>Levels, rakeback and affiliate</h2>
           <p style={{ color: "#9a92ba" }}>
@@ -204,7 +216,7 @@ export default function AdminPage() {
         </section>
       )}
 
-      <section style={{ marginBottom: 32 }}>
+      {tab === "payouts" && <section style={{ marginBottom: 32 }}>
         <h2>Payouts</h2>
         <p style={{ color: "#9a92ba" }}>
           Rounds whose prize has not been sent. A failed payout stays here and retries on its own.
@@ -225,9 +237,9 @@ export default function AdminPage() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
-      <section style={{ marginBottom: 32 }}>
+      {tab === "payouts" && <section style={{ marginBottom: 32 }}>
         <h2>All games: payouts not delivered</h2>
         <p style={{ color: "#9a92ba" }}>Jackpot, Blackjack and Coinflip. Failed ones retry on their own every few seconds.</p>
         {stats.problems.length === 0 ? <p style={{ color: "#9a92ba" }}>Nothing stuck.</p> : (
@@ -239,9 +251,37 @@ export default function AdminPage() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
-      <section style={{ marginBottom: 32 }}>
+      {tab === "players" && (
+        <section style={{ marginBottom: 32 }}>
+          <h2>Give a level</h2>
+          <p style={{ color: "#9a92ba" }}>
+            Set a player's level by hand. They keep whichever is higher, the one you give or the one they earn by wagering, and rakeback follows it.
+            Choose "Remove" to take your grant away again.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+            <input value={lvPid} onChange={(e) => setLvPid(e.target.value)} placeholder="Player id (pid)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+            <select value={lvNum} onChange={(e) => setLvNum(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }}>
+              <option value="0">Remove my grant</option>
+              {stats.growth.settings.levels.map((l, i) => <option key={l.name} value={i + 1}>Level {i + 1} · {l.name}</option>)}
+            </select>
+            <button type="button" onClick={() => { void act({ action: "set-level", pid: lvPid, level: Number(lvNum) }); setLvPid(""); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#7c5cff", color: "#fff", border: 0, fontWeight: 700 }}>Apply</button>
+          </div>
+          {stats.growth.grants.length === 0 ? <p style={{ color: "#9a92ba" }}>No levels given by hand.</p> : (
+            <ul style={{ listStyle: "none", padding: 0 }}>
+              {stats.growth.grants.map((g) => (
+                <li key={g.pid} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #222" }}>
+                  <span>{g.name} ({g.pid}) · Level {g.level} {g.levelName}</span>
+                  <button type="button" onClick={() => act({ action: "set-level", pid: g.pid, level: 0 })} style={{ background: "none", border: 0, color: "#a995ff", cursor: "pointer" }}>Remove</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {tab === "players" && <section style={{ marginBottom: 32 }}>
         <h2>Chat moderation</h2>
         <p style={{ color: "#9a92ba" }}>
           The Owner account can also do this from the chat itself (the ⋯ on each message). Pinned: {stats.pin ? `${stats.pin.name}: ${stats.pin.text}` : "nothing"}
@@ -271,17 +311,17 @@ export default function AdminPage() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
-      <section style={{ marginBottom: 32 }}>
+      {tab === "overview" && <section style={{ marginBottom: 32 }}>
         <h2>Maintenance</h2>
         <p style={{ color: "#9a92ba" }}>When on, betting, joining Blackjack or Coinflip, and tips are paused for everyone, and a banner shows on the site. Games already in progress finish and pay out.</p>
         <button type="button" onClick={() => act({ action: "maintenance", on: !stats.maintenance })} style={{ padding: "10px 18px", borderRadius: 10, background: stats.maintenance ? "#3a1a1a" : "#1a3a2a", color: "#fff", border: "1px solid #444", fontWeight: 700 }}>
           {stats.maintenance ? "Turn off" : "Turn on"}
         </button>
-      </section>
+      </section>}
 
-      {stats.forceWin.enabled && (
+      {tab === "overview" && stats.forceWin.enabled && (
         <section style={{ marginBottom: 32 }}>
           <h2>Force next jackpot winner</h2>
           <p style={{ color: "#9a92ba" }}>Pick a player in the current round; they win it instead of the drawn ticket, then this resets. Their fairness proof will not verify.</p>
@@ -293,7 +333,7 @@ export default function AdminPage() {
         </section>
       )}
 
-      <section>
+      {tab === "players" && <section>
         <h2>Bans</h2>
         <p style={{ color: "#9a92ba" }}>Banned users cannot bet. Outcomes stay fair — no force win/lose.</p>
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
@@ -311,7 +351,7 @@ export default function AdminPage() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
       {err && <p style={{ color: "#ff6b6b", marginTop: 16 }}>{err}</p>}
     </div>
   );

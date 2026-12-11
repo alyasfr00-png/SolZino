@@ -90,9 +90,9 @@ export function RpsLobby({ initialOpen = null }: { initialOpen?: number | null }
 
   return (
     <>
-      <section className="bj-hero cf-hero panel">
+      <section className="bj-hero rps-hero panel">
         <div className="bj-brand">
-          <span className="rps-brand-hands"><RpsHand move="rock" tone="A" size={44} /><RpsHand move="scissors" tone="B" size={44} /></span>
+          <span className="rps-brand-hands"><RpsHand move="rock" tone="A" size={58} /><RpsHand move="rock" tone="B" size={58} /></span>
           <div>
             <h1>ROCK PAPER SCISSORS</h1>
             <p>Best of 3 against another player. Win two rounds to take the pot.</p>
@@ -141,7 +141,7 @@ export function RpsLobby({ initialOpen = null }: { initialOpen?: number | null }
         <ul>
           {rows.map((m) => (
             <li key={m.id} className="bj-row">
-              <span className="bj-rico rps-rico"><RpsHand move="paper" tone="A" size={30} /></span>
+              <span className="bj-rico rps-rico"><RpsHand move="paper" tone="A" size={40} up /></span>
               <div className="bj-rname"><b>Rock Paper Scissors #{m.id}</b><small>{m.mine ? "Your game" : m.creator}</small></div>
               <span className="bj-stake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{fmt(m.stake / L)}</span>
               <span className="bj-players" aria-label={`${m.players} of 2 players`}>

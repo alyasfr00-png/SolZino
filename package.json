@@ -19,12 +19,10 @@
     "@solana-program/token": "latest",
     "@solana/kit": "latest",
     "@solana/web3.js": "^1.98.0",
-    "@types/three": "^0.187.0",
     "buffer": "^6.0.3",
     "next": "16.4.5",
     "react": "19.3.0",
-    "react-dom": "19.3.0",
-    "three": "^0.187.0"
+    "react-dom": "19.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",

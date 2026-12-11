@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Trophy3D } from "@/components/Trophy3D";
 import { Mark } from "@/components/Mark";
 import { ResultCard } from "@/components/ResultCard";
 import { burst } from "@/lib/fx";
@@ -58,8 +57,6 @@ export function JackpotStage({
   const tipSol = tipLamports / L;
   const [error, setError] = useState<string | null>(null);
   const [hint, setHint] = useState(false);
-  const [trophy3d, setTrophy3d] = useState(false);
-  const onTrophyReady = useRef(() => setTrophy3d(true)).current;
   const [card, setCard] = useState<{
     round: number; kind: "win" | "loss"; name: string; hue: number; pid: string;
     pfp?: string | null; wager: number; payout: number; pot: number; chance: number;
@@ -377,7 +374,7 @@ export function JackpotStage({
           </p>
         )}
         <div className="hero">
-          <span className={`tr-glow${trophy3d ? " is3d" : ""}`}><svg className="tr" viewBox="0 0 280 230" aria-hidden><use href="#trophy" /></svg><Trophy3D onReady={onTrophyReady} /></span>
+          <span className="tr-glow"><svg className="tr" viewBox="0 0 280 230" aria-hidden><use href="#trophy" /></svg></span>
           <div className="info">
             <p className="lbl">Current jackpot</p>
             <div className="big">

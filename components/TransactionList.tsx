@@ -1,5 +1,7 @@
 "use client";
 
+import { RpsHand } from "@/components/RpsHand";
+import type { Move } from "@/lib/rpsFair";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ResultCard } from "@/components/ResultCard";
@@ -41,11 +43,16 @@ function DetailView({ d }: { d: Detail }) {
     );
   }
   if (d.type === "rps") {
-    const icon: Record<string, string> = { rock: "\u270A", paper: "\u270B", scissors: "\u270C\uFE0F" };
     return (
       <span className={`tx-detail ${d.won == null ? "" : d.won ? "won" : "lost"}`}>
         <span>
-          {d.rounds.map((r, i) => <span key={i} style={{ marginRight: 8 }}>{icon[r.me]} vs {icon[r.them]}</span>)}
+          <span className="tx-rps">
+            {d.rounds.map((r, i) => (
+              <span key={i} className="tx-rround">
+                <RpsHand move={r.me as Move} tone="A" size={20} /><i>vs</i><RpsHand move={r.them as Move} tone="B" size={20} />
+              </span>
+            ))}
+          </span>
           {d.won == null ? "Drawn, stakes returned" : d.won ? "Won" : "Lost"}{d.opponent ? ` vs ${d.opponent}` : ""}.
         </span>
       </span>
@@ -85,11 +92,11 @@ export function TransactionList() {
       {err && <p className="err">{err}</p>}
       {!err && items == null && <p className="small">Loading...</p>}
       {items && items.length > 0 && (
-        <div role="tablist" aria-label="Game" style={{ display: "flex", gap: 6, margin: "4px 0 2px" }}>
-          {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"], ["rps", "Rock Paper Scissors"]] as const).map(([id, label]) => (
+        <div role="tablist" aria-label="Game" style={{ display: "flex", gap: 6, margin: "4px 0 2px", flexWrap: "wrap" }}>
+          {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"], ["rps", "RPS"]] as const).map(([id, label]) => (
             <button
               key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              style={{ padding: "4px 12px", borderRadius: 999, font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",
+              style={{ padding: "4px 12px", borderRadius: 999, whiteSpace: "nowrap", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",
                 border: "1px solid rgba(255,255,255,.18)", background: tab === id ? "rgba(124,92,255,.45)" : "transparent" }}
             >{label}</button>
           ))}

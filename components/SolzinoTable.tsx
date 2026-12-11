@@ -114,7 +114,7 @@ export function SolzinoTable() {
               <CoinChip side="heads" size={20} />Coinflip
             </button>
             <button type="button" className={tab === "rps" ? "on" : ""} aria-current={tab === "rps" ? "page" : undefined} onClick={() => go("rps")}>
-              <span className="rps-navico" aria-hidden><RpsHand move="rock" up size={20} /></span>RPS
+              <span className="rps-navico" aria-hidden><RpsHand move="rock" size={20} /></span>RPS
             </button>
             <button type="button" className={`rw-tab${tab === "rewards" ? " on" : ""}`} aria-current={tab === "rewards" ? "page" : undefined} onClick={() => go("rewards")}>
               <svg viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.900V17h3v2H8v-2h3v-2.100A5 5 0 0 1 8.300 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.700zm10 0v2.700A2 2 0 0 0 18 8V7z" /></svg>Rewards

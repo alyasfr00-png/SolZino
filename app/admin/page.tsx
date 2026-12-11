@@ -209,8 +209,8 @@ export default function AdminPage() {
           )}
           <h3 style={{ marginTop: 20 }}>Set or clear a player's referrer</h3>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input value={refPid} onChange={(e) => setRefPid(e.target.value)} placeholder="Player pid" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
-            <input value={refBy} onChange={(e) => setRefBy(e.target.value)} placeholder="Referrer pid (empty to clear)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+            <input value={refPid} onChange={(e) => setRefPid(e.target.value)} placeholder="Username" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+            <input value={refBy} onChange={(e) => setRefBy(e.target.value)} placeholder="Referrer username (empty to clear)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
             <button type="button" onClick={() => { void act({ action: "set-referrer", pid: refPid, ref: refBy }); setRefPid(""); setRefBy(""); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#3a2a5a", color: "#fff", border: 0, fontWeight: 700 }}>Apply</button>
           </div>
         </section>
@@ -258,10 +258,10 @@ export default function AdminPage() {
           <h2>Give a level</h2>
           <p style={{ color: "#9a92ba" }}>
             Set a player's level by hand. They keep whichever is higher, the one you give or the one they earn by wagering, and rakeback follows it.
-            Choose "Remove" to take your grant away again.
+            Type their username (a player id works too). Choose "Remove" to take your grant away again.
           </p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
-            <input value={lvPid} onChange={(e) => setLvPid(e.target.value)} placeholder="Player id (pid)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+            <input value={lvPid} onChange={(e) => setLvPid(e.target.value)} placeholder="Username" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
             <select value={lvNum} onChange={(e) => setLvNum(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }}>
               <option value="0">Remove my grant</option>
               {stats.growth.settings.levels.map((l, i) => <option key={l.name} value={i + 1}>Level {i + 1} · {l.name}</option>)}
@@ -288,7 +288,7 @@ export default function AdminPage() {
           {stats.pin && <button type="button" onClick={() => act({ action: "chat-unpin" })} style={{ marginLeft: 10, background: "none", border: 0, color: "#a995ff", cursor: "pointer" }}>Unpin</button>}
         </p>
         <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
-          <input value={chatPid} onChange={(e) => setChatPid(e.target.value)} placeholder="Player id (pid)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+          <input value={chatPid} onChange={(e) => setChatPid(e.target.value)} placeholder="Username" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
           <select value={chatMins} onChange={(e) => setChatMins(Number(e.target.value))} style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }}>
             <option value={10}>10 minutes</option><option value={60}>1 hour</option><option value={1440}>24 hours</option><option value={10080}>7 days</option>
           </select>
@@ -337,7 +337,7 @@ export default function AdminPage() {
         <h2>Bans</h2>
         <p style={{ color: "#9a92ba" }}>Banned users cannot bet. Outcomes stay fair — no force win/lose.</p>
         <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
-          <input value={banPid} onChange={(e) => setBanPid(e.target.value)} placeholder="Player id (pid)" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
+          <input value={banPid} onChange={(e) => setBanPid(e.target.value)} placeholder="Username" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
           <input value={banReason} onChange={(e) => setBanReason(e.target.value)} placeholder="Reason" style={{ padding: 10, borderRadius: 8, border: "1px solid #333", background: "#1a1035", color: "#fff" }} />
           <button type="button" onClick={() => { void act({ action: "ban", pid: banPid, reason: banReason }); setBanPid(""); setBanReason(""); }} style={{ padding: "10px 16px", borderRadius: 8, background: "#5a2a2a", color: "#fff", border: 0, fontWeight: 700 }}>Ban</button>
         </div>

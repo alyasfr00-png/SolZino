@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { newClientSeed } from "@/components/BlackjackLobby";
+import { DuoAvatars, type Duo } from "@/components/DuoAvatars";
 import { CoinChip } from "@/components/Coin";
 import { CoinflipGame } from "@/components/CoinflipGame";
 import { useSolUsd } from "@/hooks/useSolUsd";
@@ -10,9 +11,9 @@ import { payCoinflip } from "@/lib/cf-pay";
 import type { Side } from "@/lib/coinflipFair";
 import { getSession, setSession, useSession } from "@/lib/session";
 
-type Row = {
+type Row = Duo & {
   id: number; stake: number; players: 1 | 2; status: "waiting" | "playing" | "settled"; mine: boolean;
-  creator: string; creatorSide: Side;
+  creatorSide: Side;
 };
 type Lobby = { minBet: number; maxBet: number; matches: Row[] };
 const L = 1_000_000_000;
@@ -151,7 +152,7 @@ export function CoinflipLobby({ initialOpen = null }: { initialOpen?: number | n
         <ul>
           {rows.map((m) => (
             <li key={m.id} className="bj-row">
-              <span className="bj-rico"><CoinChip side={m.creatorSide} size={44} /></span>
+              <DuoAvatars m={m} />
               <div className="bj-rname"><b>Coinflip #{m.id}</b><small>{m.mine ? "Your coinflip" : `${m.creator} · ${m.creatorSide === "heads" ? "Heads" : "Tails"}`}</small></div>
               <span className="bj-stake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{fmt(m.stake / L)}</span>
               <span className="bj-players" aria-label={`${m.players} of 2 players`}>

@@ -30,12 +30,12 @@ export function RpsHand({ move, tone = "A", size = 150, up = false }: { move: Mo
   );
 
   const box = up ? { w: size, h: size * 1.2 } : { w: size * 1.2, h: size };
-  const turn = up ? 0 : A ? 90 : -90;
+  const turn = up ? "" : A ? "rotate(90deg)" : "rotate(-90deg) scaleX(-1)";
   return (
     <span className="rps-svg" style={{ width: box.w, height: box.h }}>
       <svg
         className={`rps-hand-svg ${m}`} width={size} height={size * 1.2} viewBox="0 0 120 150" aria-hidden
-        style={turn ? { transform: `rotate(${turn}deg)` } : undefined}
+        style={turn ? { transform: turn } : undefined}
       >
         <defs>
           <linearGradient id={`g${id}`} x1="0.05" y1="0" x2="0.95" y2="1">

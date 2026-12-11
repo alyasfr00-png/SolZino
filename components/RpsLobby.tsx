@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { newClientSeed } from "@/components/BlackjackLobby";
+import { DuoAvatars, type Duo } from "@/components/DuoAvatars";
 import { RpsGame } from "@/components/RpsGame";
 import { RpsHand } from "@/components/RpsHand";
 import { useSolUsd } from "@/hooks/useSolUsd";
@@ -9,9 +10,8 @@ import { api } from "@/lib/api-client";
 import { payRps } from "@/lib/rps-pay";
 import { getSession, setSession, useSession } from "@/lib/session";
 
-type Row = {
+type Row = Duo & {
   id: number; stake: number; players: 1 | 2; status: "waiting" | "playing" | "settled"; mine: boolean;
-  creator: string;
 };
 type Lobby = { minBet: number; maxBet: number; matches: Row[] };
 const L = 1_000_000_000;
@@ -141,7 +141,7 @@ export function RpsLobby({ initialOpen = null }: { initialOpen?: number | null }
         <ul>
           {rows.map((m) => (
             <li key={m.id} className="bj-row">
-              <span className="bj-rico rps-rico"><RpsHand move="paper" tone="A" size={40} up /></span>
+              <DuoAvatars m={m} />
               <div className="bj-rname"><b>Rock Paper Scissors #{m.id}</b><small>{m.mine ? "Your game" : m.creator}</small></div>
               <span className="bj-stake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{fmt(m.stake / L)}</span>
               <span className="bj-players" aria-label={`${m.players} of 2 players`}>

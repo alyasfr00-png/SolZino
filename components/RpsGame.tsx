@@ -59,7 +59,7 @@ function Player({ p, fallback, stake, you, state, status, score }: {
 }
 
 /** The disc between the hands. It owns its own clock so the rest of the table never re-renders for the countdown. */
-function Disc({ mode, target, total, offset, locked }: { mode: "pick" | "ready" | "vs"; target: number; total: number; offset: RefObject<number>; locked: boolean }) {
+function Disc({ mode, target, total, offset, locked, hide }: { mode: "pick" | "ready" | "vs"; target: number; total: number; offset: RefObject<number>; locked: boolean; hide?: boolean }) {
   const [sec, setSec] = useState(0);
   const ring = useRef({ target: 0, el: 0 });
   const lastSec = useRef(-1);
@@ -83,7 +83,7 @@ function Disc({ mode, target, total, offset, locked }: { mode: "pick" | "ready" 
   const elapsed = ring.current.el;
   const urgent = mode === "pick" && sec > 0 && sec <= 5 && !locked;
   return (
-    <div className={`rps-disc${urgent ? " urgent" : ""}`}>
+    <div className={`rps-disc${urgent ? " urgent" : ""}${hide ? " hide" : ""}`}>
       <svg viewBox="0 0 64 64" aria-hidden>
         <circle cx="32" cy="32" r="28" className="bg" />
         {mode === "pick" && <circle key={target} cx="32" cy="32" r="28" className="fg" style={{ animationDuration: `${total}ms`, animationDelay: `-${elapsed}ms` }} />}
@@ -280,7 +280,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
                   </div>
                   {revealed && last && <b className={`rps-label ${last.w == null ? "tie" : last.w === "A" ? "win" : "lose"}`}>{NAME[last.a]}</b>}
                 </div>
-                <Disc mode={discMode} target={discTarget} total={m.pickMs} offset={offset} locked={!!iLocked} />
+                <Disc mode={discMode} target={discTarget} total={m.pickMs} offset={offset} locked={!!iLocked} hide={phase === "show" || phase === "over"} />
                 <div className="rps-side B">
                   <div key={`B-${phase === "shake" ? "s" : revealed ? `r${last?.n}` : "i"}`} className={`rps-hand ${handCls("B")}`} style={{ ["--e" as string]: cur?.e ?? 0 }}>
                     <RpsHand move={m.status === "waiting" ? "fist" : face("B")} tone="B" size={150} />

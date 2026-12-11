@@ -105,7 +105,7 @@ function smooth(p: [number, number][]) {
   return d;
 }
 
-const W = 380, H = 230, PL = 46, PR = 16, PT = 14, PB = 32;
+const W = 945, H = 420, PL = 126, PR = 51, PT = 42, PB = 63;
 
 export function ProfitChart({ history }: { history: ProfileStats["history"] }) {
   const [range, setRange] = useState<Range>("all");
@@ -126,7 +126,7 @@ export function ProfitChart({ history }: { history: ProfileStats["history"] }) {
   const color = "#a66bff";
   const labelEvery = Math.max(1, Math.ceil(pts.length / 5));
   const active = hover != null ? pts[hover] : null;
-  const tipX = hover != null ? Math.min(Math.max(x(hover), PL + 38), W - PR - 38) : 0;
+  const tipX = hover != null ? Math.min(Math.max(x(hover), PL + 95), W - PR - 95) : 0;
 
   function onMove(e: React.PointerEvent<SVGSVGElement>) {
     const r = e.currentTarget.getBoundingClientRect();
@@ -160,45 +160,45 @@ export function ProfitChart({ history }: { history: ProfileStats["history"] }) {
         <svg viewBox={`0 0 ${W} ${H}`} className="pf-chart-svg" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           <defs>
             <linearGradient id={`g${gid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={color} stopOpacity=".32" />
+              <stop offset="0" stopColor={color} stopOpacity=".38" />
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
           </defs>
           {[max, 0, -max].map((v) => (
             <g key={v}>
-              <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke={v === 0 ? "rgba(190,170,255,.22)" : "rgba(190,170,255,.28)"} strokeDasharray={v === 0 ? undefined : "4 4"} />
-              <text x={PL - 7} y={y(v) + 3.5} textAnchor="end" className="pf-ax">{fmtTick(v)}</text>
+              <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke={v === 0 ? "rgba(190,170,255,.22)" : "rgba(190,170,255,.3)"} strokeWidth="2" strokeDasharray={v === 0 ? undefined : "10 10"} />
+              <text x={PL - 26} y={y(v) + 9} textAnchor="end" className="pf-ax">{fmtTick(v)}</text>
             </g>
           ))}
-          <line x1={PL} x2={PL} y1={PT} y2={H - PB} stroke="rgba(190,170,255,.22)" />
-          <line x1={PL} x2={W - PR} y1={H - PB} y2={H - PB} stroke="rgba(190,170,255,.22)" strokeDasharray="4 4" />
+          <line x1={PL} x2={PL} y1={PT} y2={H - PB} stroke="rgba(190,170,255,.25)" strokeWidth="2" />
+          <line x1={PL} x2={W - PR} y1={H - PB} y2={H - PB} stroke="rgba(190,170,255,.3)" strokeWidth="2" strokeDasharray="10 10" />
           {pts.map((p, i) =>
             i % labelEvery === 0 || i === pts.length - 1 ? (
-              <line key={`t${i}`} x1={x(i)} x2={x(i)} y1={H - PB} y2={H - PB + 5} stroke="rgba(190,170,255,.35)" />
+              <line key={`t${i}`} x1={x(i)} x2={x(i)} y1={H - PB} y2={H - PB + 12} stroke="rgba(190,170,255,.35)" strokeWidth="2" />
             ) : null,
           )}
           {pts.map((p, i) =>
             i % labelEvery === 0 || i === pts.length - 1 ? (
-              <text key={i} x={x(i)} y={H - 7} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} className="pf-ax">
+              <text key={i} x={x(i)} y={H - PB + 44} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} className="pf-ax">
                 {p.label}
               </text>
             ) : null,
           )}
           {area && <path d={area} fill={`url(#g${gid})`} />}
-          <path d={line} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={line} fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
           {hover != null && (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={PT} y2={H - PB} stroke="rgba(200,180,255,.45)" strokeDasharray="4 4" />
-              <circle cx={x(hover)} cy={y(pts[hover].v)} r="7" fill={color} opacity=".25" />
-              <circle cx={x(hover)} cy={y(pts[hover].v)} r="3.8" fill={color} />
+              <line x1={x(hover)} x2={x(hover)} y1={PT} y2={H - PB} stroke="rgba(200,180,255,.45)" strokeWidth="2" strokeDasharray="8 8" />
+              <circle cx={x(hover)} cy={y(pts[hover].v)} r="18" fill={color} opacity=".25" />
+              <circle cx={x(hover)} cy={y(pts[hover].v)} r="8" fill={color} />
             </g>
           )}
-          {!active && last && <circle cx={x(pts.length - 1)} cy={y(last.v)} r="5" fill={color} />}
+          {!active && last && <circle cx={x(pts.length - 1)} cy={y(last.v)} r="10" fill={color} />}
           {active && (
-            <g transform={`translate(${tipX - 36},${Math.max(PT, y(active.v) - 48)})`} pointerEvents="none">
-              <rect width="72" height="38" rx="8" fill="#120a2a" stroke="rgba(165,135,255,.4)" />
-              <text x="36" y="16" textAnchor="middle" className="pf-tip-v" fill={active.v >= 0 ? "#3fe0a0" : "#ff8a8a"}>{fmtVal(active.v)}</text>
-              <text x="36" y="30" textAnchor="middle" className="pf-ax">{active.label}</text>
+            <g transform={`translate(${tipX - 95},${Math.max(PT, y(active.v) - 120)})`} pointerEvents="none">
+              <rect width="190" height="96" rx="20" fill="#120a2a" stroke="rgba(165,135,255,.4)" />
+              <text x="95" y="40" textAnchor="middle" className="pf-tip-v" fill={active.v >= 0 ? "#3fe0a0" : "#ff8a8a"}>{fmtVal(active.v)}</text>
+              <text x="95" y="78" textAnchor="middle" className="pf-ax">{active.label}</text>
             </g>
           )}
         </svg>

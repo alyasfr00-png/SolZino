@@ -118,6 +118,7 @@ export function ProfileView({
     <div className="rc-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <article className="pf-card" role="dialog" aria-modal="true" aria-label={`${stats.name} profile`}>
         <div className="pf-card-glow" aria-hidden />
+        <div className="pf-in">
         <button type="button" className="pf-x" onClick={onClose} aria-label="Close">
           ×
         </button>
@@ -130,7 +131,7 @@ export function ProfileView({
           )}
           <div>
             <h3>{stats.name}</h3>
-            <p><SolIcon size={20} /> {stats.self ? "Your stats" : "Player stats"}</p>
+            <p><SolIcon size={38} /> {stats.self ? "Your stats" : "Player stats"}</p>
             {stats.self && (
               <label className="pf-upload">
                 Change photo
@@ -145,7 +146,7 @@ export function ProfileView({
           <div className="pf-metric">
             <SolIcon size={64} />
             <span className="pf-metric-label">
-              <SolIcon size={22} /> Solana wagered
+              <SolIcon size={42} /> Solana wagered
             </span>
             <strong>
               <HoverMoney sol={wagered} />
@@ -199,6 +200,7 @@ export function ProfileView({
             {tipMsg && <p className="pf-tip-ok">{tipMsg}</p>}
           </form>
         )}
+        </div>
       </article>
     </div>
   );

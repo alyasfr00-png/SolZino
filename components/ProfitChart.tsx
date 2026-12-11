@@ -105,7 +105,7 @@ function smooth(p: [number, number][]) {
   return d;
 }
 
-const W = 360, H = 190, PL = 40, PR = 14, PT = 12, PB = 26;
+const W = 380, H = 230, PL = 46, PR = 16, PT = 14, PB = 32;
 
 export function ProfitChart({ history }: { history: ProfileStats["history"] }) {
   const [range, setRange] = useState<Range>("all");
@@ -122,7 +122,8 @@ export function ProfitChart({ history }: { history: ProfileStats["history"] }) {
   const area = xy.length > 1 ? `${line}L${xy[xy.length - 1][0]},${zero}L${xy[0][0]},${zero}Z` : "";
   const last = pts[pts.length - 1];
   const up = !last || last.v >= 0;
-  const color = up ? "#3fe0a0" : "#ff8a8a";
+  void up;
+  const color = "#a66bff";
   const labelEvery = Math.max(1, Math.ceil(pts.length / 5));
   const active = hover != null ? pts[hover] : null;
   const tipX = hover != null ? Math.min(Math.max(x(hover), PL + 38), W - PR - 38) : 0;
@@ -159,25 +160,32 @@ export function ProfitChart({ history }: { history: ProfileStats["history"] }) {
         <svg viewBox={`0 0 ${W} ${H}`} className="pf-chart-svg" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
           <defs>
             <linearGradient id={`g${gid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor={color} stopOpacity=".28" />
+              <stop offset="0" stopColor={color} stopOpacity=".32" />
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
           </defs>
           {[max, 0, -max].map((v) => (
             <g key={v}>
-              <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke="rgba(160,130,255,.16)" strokeDasharray={v === 0 ? undefined : "2 4"} />
+              <line x1={PL} x2={W - PR} y1={y(v)} y2={y(v)} stroke={v === 0 ? "rgba(190,170,255,.22)" : "rgba(190,170,255,.28)"} strokeDasharray={v === 0 ? undefined : "4 4"} />
               <text x={PL - 7} y={y(v) + 3.5} textAnchor="end" className="pf-ax">{fmtTick(v)}</text>
             </g>
           ))}
+          <line x1={PL} x2={PL} y1={PT} y2={H - PB} stroke="rgba(190,170,255,.22)" />
+          <line x1={PL} x2={W - PR} y1={H - PB} y2={H - PB} stroke="rgba(190,170,255,.22)" strokeDasharray="4 4" />
           {pts.map((p, i) =>
             i % labelEvery === 0 || i === pts.length - 1 ? (
-              <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} className="pf-ax">
+              <line key={`t${i}`} x1={x(i)} x2={x(i)} y1={H - PB} y2={H - PB + 5} stroke="rgba(190,170,255,.35)" />
+            ) : null,
+          )}
+          {pts.map((p, i) =>
+            i % labelEvery === 0 || i === pts.length - 1 ? (
+              <text key={i} x={x(i)} y={H - 7} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} className="pf-ax">
                 {p.label}
               </text>
             ) : null,
           )}
           {area && <path d={area} fill={`url(#g${gid})`} />}
-          <path d={line} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={line} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           {hover != null && (
             <g>
               <line x1={x(hover)} x2={x(hover)} y1={PT} y2={H - PB} stroke="rgba(200,180,255,.45)" strokeDasharray="4 4" />
@@ -185,7 +193,7 @@ export function ProfitChart({ history }: { history: ProfileStats["history"] }) {
               <circle cx={x(hover)} cy={y(pts[hover].v)} r="3.8" fill={color} />
             </g>
           )}
-          {!active && last && <circle cx={x(pts.length - 1)} cy={y(last.v)} r="3.5" fill={color} />}
+          {!active && last && <circle cx={x(pts.length - 1)} cy={y(last.v)} r="5" fill={color} />}
           {active && (
             <g transform={`translate(${tipX - 36},${Math.max(PT, y(active.v) - 48)})`} pointerEvents="none">
               <rect width="72" height="38" rx="8" fill="#120a2a" stroke="rgba(165,135,255,.4)" />

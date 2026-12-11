@@ -61,7 +61,7 @@ export function TipInbox() {
       </button>
       {open && (
         <div className="bell-card" role="dialog" aria-label="Notifications">
-          <p>Notifications</p>
+          <p className="bell-h">Notifications{unplayed > 0 && <span>{unplayed} new</span>}</p>
           {notices.length === 0 ? (
             <span className="bell-empty">No tips yet.</span>
           ) : (
@@ -73,18 +73,27 @@ export function TipInbox() {
                   <li key={n.id}>
                     <button
                       type="button"
-                      className={on ? "voucher on" : "voucher"}
+                      className={`voucher${on ? " on" : ""}${left <= 0 ? " used" : ""}`}
                       disabled={left <= 0}
                       onClick={() => arm(n)}
                     >
-                      <strong>{n.fromName} tipped you {(n.lamports / L).toFixed(3)} SOL</strong>
-                      <small>
-                        {left <= 0
-                          ? "Already played."
-                          : on
-                            ? "Ready. Join the jackpot or a Blackjack match. Needs 1x playthrough. A win pays your wallet."
-                            : "Needs 1x playthrough. Tap this, then join the jackpot or Blackjack. A win pays your wallet."}
-                      </small>
+                      <span className="v-ico" aria-hidden>
+                        <svg width="20" height="20" viewBox="0 0 24 24"><path fill="currentColor" d="M20 7h-2.2A3 3 0 0 0 12 4.6 3 3 0 0 0 6.2 7H4a1 1 0 0 0-1 1v3h18V8a1 1 0 0 0-1-1ZM9 7a1 1 0 1 1 1 1H9Zm6 1h-1a1 1 0 1 1 1-1ZM4 13v6a1 1 0 0 0 1 1h6v-7Zm9 0v7h6a1 1 0 0 0 1-1v-6Z" /></svg>
+                      </span>
+                      <span className="v-body">
+                        <span className="v-top">
+                          <b>{n.fromName}</b>
+                          <em className="v-amt"><svg className="sol" aria-hidden><use href="#sol" /></svg>{(n.lamports / L).toFixed(3)}</em>
+                        </span>
+                        <small>
+                          {left <= 0
+                            ? "Already played"
+                            : on
+                              ? "Armed. Join the jackpot, Blackjack or Coinflip."
+                              : "Tip voucher. Tap to use it, 1x playthrough."}
+                        </small>
+                      </span>
+                      <span className={`v-tag${left <= 0 ? " off" : on ? " on" : ""}`}>{left <= 0 ? "Used" : on ? "Armed" : "Use"}</span>
                     </button>
                   </li>
                 );

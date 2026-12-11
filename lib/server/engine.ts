@@ -1,3 +1,4 @@
+import { handValue } from "../blackjackFair";
 import { createHash, randomBytes } from "node:crypto";
 import { computeOutcome, sha256Hex, type Proof } from "../fair";
 import { HASH_BEAT_MS, LAND_MS, SPIN_MS } from "../game";
@@ -1019,12 +1020,60 @@ export type TxItem = {
   round: number | null;
   /** Everything the PnL card needs, for rounds that have settled. */
   card: TxCard | null;
+  /** The outcome of a settled coinflip or blackjack match, when it can be matched to this row. */
+  detail?: TxDetail | null;
 };
+
+export type TxDetail =
+  | { type: "cf"; match: number; side: "heads" | "tails"; result: "heads" | "tails"; won: boolean; opponent: string | null }
+  | { type: "bj"; match: number; mine: { r: string; s: string }[]; theirs: { r: string; s: string }[]; myTotal: number; theirTotal: number; outcome: "win" | "loss" | "push"; opponent: string | null };
 
 export type TxCard = {
   kind: "win" | "loss"; round: number; name: string; hue: number; pid: string; pfp: string | null;
   wager: number; payout: number; pot: number; chance: number;
 };
+
+/** Settled coinflip result for this player. Only after the coin animation has had time to finish. */
+function cfDetail(did: string, matchId: number): TxDetail | null {
+  try {
+    const m = one<{ id: number; a_did: string; b_did: string | null; a_side: string; a_name: string; b_name: string | null; result: string | null; winner: string | null; status: string; settled_at: number | null }>(
+      "SELECT id, a_did, b_did, a_side, a_name, b_name, result, winner, status, settled_at FROM cf_matches WHERE id = ?", matchId);
+    if (!m || m.status !== "settled" || !m.result || !m.winner || (m.settled_at ?? 0) + 9000 > now()) return null;
+    const seat = m.a_did === did ? "A" : m.b_did === did ? "B" : null;
+    if (!seat) return null;
+    const flip = (x: string) => (x === "heads" ? "tails" : "heads");
+    const side = (seat === "A" ? m.a_side : flip(m.a_side)) as "heads" | "tails";
+    return { type: "cf", match: m.id, side, result: m.result as "heads" | "tails", won: m.winner === seat, opponent: seat === "A" ? m.b_name : m.a_name };
+  } catch { return null; }
+}
+
+/** Settled blackjack hands for this player and the opponent. */
+function bjDetail(did: string, matchId: number): TxDetail | null {
+  try {
+    const m = one<{ id: number; a_did: string; b_did: string | null; a_name: string; b_name: string | null; a_cards: string | null; b_cards: string | null; winner: string | null; status: string }>(
+      "SELECT id, a_did, b_did, a_name, b_name, a_cards, b_cards, winner, status FROM bj_matches WHERE id = ?", matchId);
+    if (!m || m.status !== "settled" || !m.winner) return null;
+    const seat = m.a_did === did ? "A" : m.b_did === did ? "B" : null;
+    if (!seat) return null;
+    const mine = JSON.parse((seat === "A" ? m.a_cards : m.b_cards) ?? "[]") as { r: string; s: "S" | "H" | "D" | "C" }[];
+    const theirs = JSON.parse((seat === "A" ? m.b_cards : m.a_cards) ?? "[]") as { r: string; s: "S" | "H" | "D" | "C" }[];
+    return {
+      type: "bj", match: m.id, mine, theirs, myTotal: handValue(mine).total, theirTotal: handValue(theirs).total,
+      outcome: m.winner === "push" ? "push" : m.winner === seat ? "win" : "loss", opponent: seat === "A" ? m.b_name : m.a_name,
+    };
+  } catch { return null; }
+}
+
+/** Stake rows carry no match id, so find the player's match that was created or joined right then. */
+function matchNear(table: "cf_matches" | "bj_matches", did: string, at: number): number | null {
+  try {
+    const r = one<{ id: number }>(
+      `SELECT id FROM ${table}
+       WHERE (a_did = ? AND ABS(created_at - ?) < 60000) OR (b_did = ? AND ABS(COALESCE(started_at, 0) - ?) < 60000)
+       ORDER BY MIN(ABS(created_at - ?), ABS(COALESCE(started_at, 0) - ?)) LIMIT 1`, did, at, did, at, at, at);
+    return r?.id ?? null;
+  } catch { return null; }
+}
 
 /** The player's own money movements, newest first, built from the records that moved the money. */
 export function listTransactions(did: string, limit = 100): TxItem[] {
@@ -1107,8 +1156,9 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
       kind = pay?.kind === "refund" ? "refund" : "win";
       label = kind === "refund" ? "Blackjack refund" : "Blackjack win";
     }
+    const bjMatch = matchId ?? (l.kind === "bj_pay" || l.kind === "bj_stake" || l.kind === "tip_wager" ? matchNear("bj_matches", did, l.at) : null);
     if (matchId != null) label += ` #${matchId}`;
-    items.push({ id: `l${l.id}`, game: "blackjack", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null });
+    items.push({ id: `l${l.id}`, game: "blackjack", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null, detail: bjMatch != null ? bjDetail(did, bjMatch) : null });
   }
 
   // Coinflip: stake paid, winnings or refund received, voucher stake returned.
@@ -1139,8 +1189,9 @@ export function listTransactions(did: string, limit = 100): TxItem[] {
         kind = pay?.kind === "refund" ? "refund" : "win";
         label = kind === "refund" ? "Coinflip refund" : "Coinflip win";
       }
+      const cfMatch = matchId ?? (l.kind === "cf_pay" || l.kind === "cf_stake" || l.kind === "tip_wager" ? matchNear("cf_matches", did, l.at) : null);
       if (matchId != null) label += ` #${matchId}`;
-      items.push({ id: `l${l.id}`, game: "coinflip", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null });
+      items.push({ id: `l${l.id}`, game: "coinflip", kind, label, lamports: l.lamports, at: l.at, status: "done", sig, round: null, card: null, detail: cfMatch != null ? cfDetail(did, cfMatch) : null });
     }
   } catch { /* the ledger is always there; nothing special to do */ }
 

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { ResultCard } from "@/components/ResultCard";
 import { api } from "@/lib/api-client";
+import { CoinChip } from "@/components/Coin";
 import { NETWORK } from "@/lib/solana";
 
 type Card = {
@@ -12,8 +13,41 @@ type Card = {
 };
 type Item = {
   id: string; kind: string; game: "jackpot" | "blackjack" | "coinflip" | null; label: string; lamports: number; at: number;
-  status: "done" | "pending" | "failed"; sig: string | null; round: number | null; card: Card | null;
+  status: "done" | "pending" | "failed"; sig: string | null; round: number | null; card: Card | null; detail?: Detail | null;
 };
+type MiniCard = { r: string; s: string };
+type Detail =
+  | { type: "cf"; match: number; side: "heads" | "tails"; result: "heads" | "tails"; won: boolean; opponent: string | null }
+  | { type: "bj"; match: number; mine: MiniCard[]; theirs: MiniCard[]; myTotal: number; theirTotal: number; outcome: "win" | "loss" | "push"; opponent: string | null };
+
+const GLYPH: Record<string, string> = { S: "\u2660", H: "\u2665", D: "\u2666", C: "\u2663" };
+function Hand({ cards }: { cards: MiniCard[] }) {
+  return (
+    <span className="tx-hand">
+      {cards.map((c, i) => (
+        <i key={i} className={`tx-card${c.s === "H" || c.s === "D" ? " red" : ""}`}><b>{c.r}</b>{GLYPH[c.s]}</i>
+      ))}
+    </span>
+  );
+}
+function DetailView({ d }: { d: Detail }) {
+  if (d.type === "cf") {
+    return (
+      <span className={`tx-detail ${d.won ? "won" : "lost"}`}>
+        <CoinChip side={d.result} size={26} />
+        <span>Landed <b>{d.result === "heads" ? "Heads" : "Tails"}</b>. You picked {d.side === "heads" ? "Heads" : "Tails"} and {d.won ? "won" : "lost"}{d.opponent ? ` vs ${d.opponent}` : ""}.</span>
+      </span>
+    );
+  }
+  const word = d.outcome === "win" ? "Won" : d.outcome === "push" ? "Push" : "Lost";
+  return (
+    <span className={`tx-detail bj ${d.outcome}`}>
+      <span className="tx-hrow"><small>You {d.myTotal}</small><Hand cards={d.mine} /></span>
+      <span className="tx-hrow"><small>{d.opponent ?? "Opponent"} {d.theirTotal}</small><Hand cards={d.theirs} /></span>
+      <em>{word}</em>
+    </span>
+  );
+}
 
 const sol = (lamports: number) => `${lamports >= 0 ? "+" : "\u2212"}${(Math.abs(lamports) / 1e9).toFixed(4)} SOL`;
 
@@ -63,6 +97,7 @@ export function TransactionList() {
                   </button></>
                 )}
                 {t.status !== "done" && <em style={{ opacity: 0.7 }}> ({t.status})</em>}
+                {t.detail && <DetailView d={t.detail} />}
                 <br />
                 <span className="small" style={{ opacity: 0.7 }}>
                   {new Date(t.at).toLocaleString()}

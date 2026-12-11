@@ -660,11 +660,10 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .pc-pip{font-size:calc(var(--cw)*.55)}
 .pc-court{display:flex;flex-direction:column;align-items:center;line-height:1;padding:8% 14%;border-radius:8px;background:linear-gradient(160deg,rgba(124,92,255,.18),rgba(60,30,140,.28));border:1px solid rgba(124,92,255,.35)}
 .pc-court em{font-style:normal;font-size:calc(var(--cw)*.5)}.pc-court i{font-style:normal;font-size:calc(var(--cw)*.24)}
-.bj-deck{position:absolute;right:7%;top:50%;transform:translateY(-50%) rotate(-5deg);width:var(--cw);--cw:clamp(70px,9vw,104px);aspect-ratio:5/7;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}
+.bj-deck{position:absolute;right:7%;top:50%;transform:translateY(-50%);width:var(--cw);--cw:clamp(70px,9vw,104px);aspect-ratio:5/7}
 .bj-deck-top,.bj-deck-edge{position:absolute;inset:0;border-radius:9%/6.5%;overflow:hidden}
-.bj-deck-edge{background:linear-gradient(135deg,#2a1670,#140a38);border:1px solid rgba(217,204,255,.45)}
-.bj-deck-top{box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-.bj-deck-shadow{position:absolute;left:-6%;right:-14%;bottom:-10%;height:22%;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent);filter:blur(5px)}
+.bj-deck-edge{background:#1a0f45;border:1px solid #4a2fa8}
+.bj-deck-top{border:1px solid rgba(0,0,0,.4)}
 .bj-deck-n{position:absolute;left:50%;bottom:-34px;transform:translateX(-50%);padding:3px 12px;border-radius:999px;background:rgba(10,5,24,.85);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--ac2)}
 .bj-result{position:relative;overflow:hidden;justify-self:center;margin:6px 0;z-index:3;text-align:center;padding:18px 44px 16px;min-width:260px;border-radius:24px;border:1px solid rgba(190,170,255,.55);background:linear-gradient(180deg,rgba(60,34,140,.55),rgba(8,3,22,.95) 70%);box-shadow:0 0 60px rgba(124,92,255,.5),inset 0 1px 0 rgba(255,255,255,.18);animation:pcDeal .5s ease both;--dx:0px;--dy:20px}
 .bj-result::before{content:"";position:absolute;inset:-40% -10% auto;height:90%;background:radial-gradient(ellipse at 50% 0,var(--rc,rgba(150,112,255,.55)),transparent 70%);pointer-events:none}

@@ -23,7 +23,7 @@ type Growth = {
 const sol4 = (l: number) => (l / 1e9).toFixed(4);
 const pct = (bps: number) => `${+(bps / 100).toFixed(2)}%`;
 
-function Perks() {
+function Perks({ tab }: { tab: "level" | "affiliate" }) {
   const [g, setG] = useState<Growth | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -53,7 +53,7 @@ function Perks() {
 
   return (
     <>
-      <section className="lvl panel">
+      {tab === "level" && <section className="lvl panel">
         <div className="lvl-top">
           <span className={`lv-tag big lv${Math.min(g.level.n, 8)}`}>{g.level.n}</span>
           <div>
@@ -71,10 +71,10 @@ function Perks() {
             </li>
           ))}
         </ul>
-      </section>
+      </section>}
 
       <div className="perk-grid">
-        <section className="perk panel">
+        {tab === "level" && <section className="perk panel">
           <h2>Rakeback</h2>
           <p>You get {pct(g.rakeback.rateBps)} of the house fee on every game you play back, at your level. Higher level, bigger share.</p>
           {!g.rakeback.enabled && <p className="perk-off">Rakeback is paused right now.</p>}
@@ -83,9 +83,9 @@ function Perks() {
           <button type="button" className="perk-btn" disabled={busy != null || g.rakeback.claimable < g.minClaim} onClick={() => void claim("rakeback")}>
             {busy === "rakeback" ? "Claiming…" : "Claim rakeback"}
           </button>
-        </section>
+        </section>}
 
-        <section className="perk panel">
+        {tab === "affiliate" && <section className="perk panel">
           <h2>Affiliate</h2>
           <p>Share your link. You earn {pct(g.affiliate.bps)} of the house fee from every game your referrals play, for as long as they play.</p>
           {!g.affiliate.enabled && <p className="perk-off">The affiliate program is paused right now.</p>}
@@ -99,11 +99,11 @@ function Perks() {
             {busy === "affiliate" ? "Claiming…" : "Claim earnings"}
           </button>
           {g.affiliate.referrer && <p className="perk-sub">You joined through {g.affiliate.referrer}.</p>}
-        </section>
+        </section>}
       </div>
       {msg && <p className="perk-msg">{msg}</p>}
 
-      {g.affiliate.referrals.length > 0 && (
+      {tab === "affiliate" && g.affiliate.referrals.length > 0 && (
         <section className="rw-board panel">
           <h2>Your referrals</h2>
           <ol>
@@ -139,6 +139,7 @@ export function RewardsPage() {
   const [view, setView] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [nowMs, setNow] = useState(() => Date.now());
+  const [tab, setTab] = useState<"race" | "level" | "affiliate">("race");
 
   useEffect(() => {
     let alive = true;
@@ -157,7 +158,13 @@ export function RewardsPage() {
 
   return (
     <div className="rw">
-      <Perks />
+      <div className="rw-tabs" role="tablist" aria-label="Rewards">
+        {([["race", "Wager race"], ["level", "Level & rakeback"], ["affiliate", "Affiliate"]] as const).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>
+        ))}
+      </div>
+      {tab !== "race" && <Perks tab={tab} />}
+      {tab === "race" && <>
       <header className="rw-head panel">
         <div>
           <h1>Wager race</h1>
@@ -216,6 +223,7 @@ export function RewardsPage() {
           </ol>
         </section>
       )}
+      </>}
     </div>
   );
 }

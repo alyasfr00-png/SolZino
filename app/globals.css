@@ -1138,3 +1138,46 @@ section.live,.fairp,.lastc,.luckyc{content-visibility:auto;contain-intrinsic-siz
 .pf-tip-btn{display:flex;align-items:center;justify-content:center;gap:calc(var(--u)*28);width:100%;height:calc(var(--u)*101);margin-top:calc(var(--u)*42);padding:0;border-radius:999px;font-size:calc(var(--u)*44);font-weight:700;border:1px solid rgba(200,175,255,.35);background:linear-gradient(180deg,#8a5df5 0%,#5a33c8 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 calc(var(--u)*12) calc(var(--u)*28) rgba(95,61,232,.45)}
 .pf-tip-btn svg{width:calc(var(--u)*44);height:calc(var(--u)*44)}
 .pf-tip-btn:hover{filter:brightness(1.08)}
+
+/* ---- Balance ---- */
+.bal{gap:12px;padding:6px 6px 6px 8px;border-color:rgba(170,140,255,.55);background:linear-gradient(135deg,rgba(124,92,255,.28),rgba(20,8,48,.85));box-shadow:0 6px 20px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.14)}
+.bal-ico{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 25%,#2a1a5c,#0b0818);border:1px solid rgba(190,170,255,.5);box-shadow:0 0 14px rgba(124,92,255,.55)}
+.bal-ico .sol{width:20px;height:20px}
+.bal-txt{display:flex;flex-direction:column;line-height:1.1}
+.bal-txt small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ac2);font-weight:700}
+.bal-txt b{min-width:5.6ch;font-size:19px;text-align:left}
+.bal-txt em{font-style:normal;font-size:11px;color:var(--muted);margin-left:5px;font-weight:700}
+.bal button{background:linear-gradient(180deg,#8f72ff,#5f3de8);box-shadow:0 4px 12px rgba(124,92,255,.5);transition:transform .15s}
+.bal button:hover{transform:scale(1.1) rotate(90deg)}
+
+/* ---- Jackpot stats ---- */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.stat{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 8px 13px;border-radius:16px;border:1px solid rgba(165,135,255,.28);background:linear-gradient(180deg,rgba(124,92,255,.16),rgba(8,4,22,.7));box-shadow:inset 0 1px 0 rgba(255,255,255,.1);overflow:hidden}
+.sk{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.sv{display:flex;align-items:center;gap:5px;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.sv .sol{width:16px;height:16px}
+.sb{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.06)}
+.sb u{display:block;height:100%;background:linear-gradient(90deg,#7c5cff,#c9b8ff);box-shadow:0 0 10px #8f72ff;transition:width .5s ease}
+.stat.hot{border-color:var(--ember);background:linear-gradient(180deg,rgba(255,107,107,.18),rgba(8,4,22,.7))}.stat.hot .sv{color:var(--ember)}.stat.hot .sb u{background:var(--ember);box-shadow:0 0 10px var(--ember)}
+.stat.pop{animation:tickPop .28s ease-out}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+
+/* ---- Jackpot pointer ---- */
+.ptr{top:0;margin-left:-13px;border-left-width:13px;border-right-width:13px;border-top:20px solid #c9b8ff;z-index:4;filter:drop-shadow(0 0 10px rgba(167,139,255,1)) drop-shadow(0 2px 4px rgba(0,0,0,.7))}
+.ptr.b{top:auto;bottom:0;border-top:0;border-bottom:20px solid #c9b8ff}
+.beam{position:absolute;top:18px;bottom:18px;left:50%;width:2px;margin-left:-1px;z-index:3;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(201,184,255,.95) 20%,#fff 50%,rgba(201,184,255,.95) 80%,transparent);box-shadow:0 0 14px 3px rgba(150,112,255,.7)}
+.reel::before,.reel::after{content:"";position:absolute;top:0;bottom:0;width:22%;z-index:3;pointer-events:none}
+.reel::before{left:0;background:linear-gradient(90deg,rgba(2,1,7,.95),transparent)}
+.reel::after{right:0;background:linear-gradient(270deg,rgba(2,1,7,.95),transparent)}
+
+/* ---- Coinflip hero ---- */
+.cf-hero.bj-hero{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"brand brand" "bet sides" "quick create";gap:16px 20px;padding:22px;background:radial-gradient(500px 260px at 0% 0%,rgba(150,112,255,.35),transparent 70%),radial-gradient(400px 240px at 100% 100%,rgba(240,178,74,.14),transparent 70%),linear-gradient(180deg,#0a0520,#030110);border:1px solid rgba(165,135,255,.5)}
+.cf-hero .bj-brand{grid-area:brand;padding-bottom:14px;border-bottom:1px solid rgba(165,135,255,.2)}
+.cf-hero .bj-bet{grid-area:bet}
+.cf-hero .bj-quick{grid-area:quick;display:flex;gap:8px}
+.cf-hero .cf-sides{grid-area:sides;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cf-hero .cf-sides button{padding:12px 8px 8px;border-radius:18px;border:1px solid rgba(165,135,255,.25);background:rgba(255,255,255,.03);opacity:.75}
+.cf-hero .cf-sides button.on{background:linear-gradient(160deg,rgba(124,92,255,.35),rgba(10,4,26,.6))}
+.cf-hero .cf-sides button:last-child.on{border-color:rgba(240,178,74,.7);box-shadow:0 0 22px rgba(240,160,50,.35);background:linear-gradient(160deg,rgba(240,178,74,.25),rgba(10,4,26,.6))}
+.cf-hero .bj-create{grid-area:create;display:flex;align-items:center;justify-content:space-between;gap:14px}
+@media(max-width:720px){.cf-hero.bj-hero{grid-template-columns:1fr;grid-template-areas:"brand" "bet" "quick" "sides" "create"}}

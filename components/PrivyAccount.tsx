@@ -90,9 +90,12 @@ function Balance({ sol, network, onOpen }: { sol: number | null; network: string
 
   return (
     <div className={`bal${dir ? ` ${dir}` : ""}`} title={`Your Privy Solana wallet (${network})`} tabIndex={0}>
-      <svg className="sol" aria-hidden><use href="#sol" /></svg>
-      <b>{display == null ? "…" : display.toFixed(3)}</b>
-      <button type="button" onClick={onOpen} aria-label="Wallet">+</button>
+      <span className="bal-ico"><svg className="sol" aria-hidden><use href="#sol" /></svg></span>
+      <span className="bal-txt">
+        <small>Balance</small>
+        <b>{display == null ? "…" : display.toFixed(3)}<em>SOL</em></b>
+      </span>
+      <button type="button" onClick={onOpen} aria-label="Add funds">+</button>
       <span className="bal-tip">{usdLabel}</span>
     </div>
   );

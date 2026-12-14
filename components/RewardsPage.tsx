@@ -64,7 +64,7 @@ function Perks({ tab }: { tab: "level" | "affiliate" }) {
         <div className="lvl-bar"><i style={{ width: `${Math.max(2, g.progress * 100)}%` }} /></div>
         <ul className="lvl-steps">
           {g.levels.map((lv, i) => (
-            <li key={lv.name} className={i + 1 <= g.level.n ? "done" : ""}>
+            <li key={lv.name} className={`${i + 1 <= g.level.n ? "done" : ""}${i + 1 === g.level.n ? " cur" : ""}`} style={{ ["--i" as string]: i }}>
               <span className={`lv-tag lv${Math.min(i + 1, 8)}`}>{i + 1}</span>
               <b>{lv.name}</b>
               <small>{lv.minSol} SOL · {pct(lv.rakebackBps)} rakeback</small>
@@ -75,7 +75,7 @@ function Perks({ tab }: { tab: "level" | "affiliate" }) {
 
       <div className="perk-grid">
         {tab === "level" && <section className="perk panel">
-          <h2>Rakeback</h2>
+          <h2><span className="perk-ic"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M4 12a8 8 0 0 1 14-5.300M20 12a8 8 0 0 1-14 5.300M18 3v4h-4M6 21v-4h4" /></svg></span>Rakeback</h2>
           <p>You get {pct(g.rakeback.rateBps)} of the house fee on every game you play back, at your level. Higher level, bigger share.</p>
           {!g.rakeback.enabled && <p className="perk-off">Rakeback is paused right now.</p>}
           <div className="perk-num"><small>Available</small><b>{sol4(g.rakeback.claimable)} <em>SOL</em></b></div>
@@ -86,7 +86,7 @@ function Perks({ tab }: { tab: "level" | "affiliate" }) {
         </section>}
 
         {tab === "affiliate" && <section className="perk panel">
-          <h2>Affiliate</h2>
+          <h2><span className="perk-ic"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.500 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM21 20v-1a4 4 0 0 0-3-3.900M16 4.100a3.500 3.500 0 0 1 0 6.800" /></svg></span>Affiliate</h2>
           <p>Share your link. You earn {pct(g.affiliate.bps)} of the house fee from every game your referrals play, for as long as they play.</p>
           {!g.affiliate.enabled && <p className="perk-off">The affiliate program is paused right now.</p>}
           <div className="ref-link">
@@ -135,6 +135,20 @@ function left(ms: number) {
 
 const PLACE = ["1st", "2nd", "3rd"];
 
+function parts(ms: number): [string, string][] {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return d > 0 ? [[String(d), "days"], [two(h), "hrs"], [two(m), "min"], [two(sec), "sec"]] : [[two(h), "hrs"], [two(m), "min"], [two(sec), "sec"]];
+}
+
+const Crown = () => (
+  <svg className="rw-crown" width="30" height="22" viewBox="0 0 30 22" aria-hidden><path fill="currentColor" d="M2 6l6 5 7-9 7 9 6-5-3 14H5z" /><circle cx="15" cy="2.500" r="1.800" fill="currentColor" /></svg>
+);
+const Cup = () => (
+  <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden><path fill="none" stroke="currentColor" strokeWidth="1.800" strokeLinecap="round" strokeLinejoin="round" d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4m-4 2h8" /></svg>
+);
+
 export function RewardsPage() {
   const [view, setView] = useState<View | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -166,13 +180,18 @@ export function RewardsPage() {
       {tab !== "race" && <Perks tab={tab} />}
       {tab === "race" && <>
       <header className="rw-head panel">
-        <div>
-          <h1>Wager race</h1>
-          <p>The top 3 players by total wagered this {period} win. Jackpot, Blackjack and Coinflip all count.</p>
+        <span className="rw-cup"><Cup /></span>
+        <div className="rw-ht">
+          <h1>Wager race <i className="rw-live"><u />{notStarted ? "Soon" : "Live"}</i></h1>
+          <p>The top 3 players by total wagered this {period} win. Jackpot, Blackjack, Coinflip and Rock Paper Scissors all count.</p>
         </div>
         <div className="rw-timer">
           <span>{notStarted ? "Starts in" : "Ends in"}</span>
-          <b>{left((notStarted ? view.periodStart : view.periodEnd) - nowMs)}</b>
+          <div className="rw-clock">
+            {parts((notStarted ? view.periodStart : view.periodEnd) - nowMs).map(([v, l]) => (
+              <div key={l}><b>{v}</b><small>{l}</small></div>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -180,7 +199,8 @@ export function RewardsPage() {
         {[1, 0, 2].map((i) => {
           const e = podium[i];
           return (
-            <div key={i} className={`rw-place p${i + 1} panel`}>
+            <div key={i} className={`rw-place p${i + 1} panel`} style={{ ["--d" as string]: `${[.25, 0, .5][i]}s` }}>
+              {i === 0 && e && <Crown />}
               <span className="rw-rank">{PLACE[i]}</span>
               {e ? <Mark name={e.name} hue={e.hue} size={i === 0 ? 64 : 52} pid={e.pid} src={e.pfp} /> : <span className="rw-open" style={{ width: i === 0 ? 64 : 52, height: i === 0 ? 64 : 52 }}>?</span>}
               <strong>{e ? e.name : "Open spot"}</strong>
@@ -195,8 +215,9 @@ export function RewardsPage() {
         <h2>Leaderboard</h2>
         {view.leaders.length === 0 ? <p className="rw-empty">No wagers yet this {period}.</p> : (
           <ol>
-            {view.leaders.map((e) => (
-              <li key={e.pid} className={e.rank <= 3 ? "top" : ""}>
+            {view.leaders.map((e, idx) => (
+              <li key={e.pid} className={e.rank <= 3 ? "top" : ""} style={{ ["--i" as string]: idx }}>
+                <i className="rw-fill" style={{ width: `${Math.max(4, (e.wagered / Math.max(1, view.leaders[0].wagered)) * 100)}%` }} />
                 <span className="n">{e.rank}</span>
                 <Mark name={e.name} hue={e.hue} size={30} pid={e.pid} src={e.pfp} />
                 <span className="name">{e.name}</span>

@@ -1607,3 +1607,43 @@ button:focus-visible{outline:2px solid rgba(170,145,245,.7);outline-offset:2px}
 .bal button.bal-dep:hover{background-position:100% 0;transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(110,70,240,.7)}
 .bal button.bal-dep:hover::after{opacity:1;animation:btnSweep .75s ease-out}
 .bal button.bal-dep:active{transform:scale(.96)}
+
+/* ---- popups: notifications, account menu ---- */
+.bell{transition:transform .2s cubic-bezier(.2,.9,.3,1.3),background .2s,box-shadow .25s}
+.bell:hover{transform:translateY(-1px)}.bell:active{transform:scale(.92)}
+.bell[aria-expanded="true"]{box-shadow:0 0 0 2px rgba(170,145,245,.5),0 0 20px rgba(124,92,255,.5)}
+.bell[aria-expanded="true"] svg{animation:bellRing .7s ease-in-out}
+.bell svg{transform-origin:50% 12%}
+@keyframes bellRing{0%,100%{transform:rotate(0)}20%{transform:rotate(16deg)}40%{transform:rotate(-13deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-4deg)}}
+.bell-count{animation:badgePop .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes badgePop{from{transform:scale(0)}}
+.bell-card{transform-origin:calc(100% - 24px) 0;animation:popIn .32s cubic-bezier(.2,.9,.3,1.15) both}
+@keyframes popIn{0%{opacity:0;transform:translateY(-10px) scale(.9)}100%{opacity:1;transform:none}}
+.bell-card li,.bell-card .bell-empty{animation:rowIn .4s ease-out both}
+.bell-card li:nth-child(1){animation-delay:.08s}.bell-card li:nth-child(2){animation-delay:.14s}.bell-card li:nth-child(3){animation-delay:.2s}.bell-card li:nth-child(n+4){animation-delay:.26s}
+.bell-h span{animation:badgePop .45s .15s cubic-bezier(.3,1.6,.5,1) both}
+.avatar{transition:transform .2s cubic-bezier(.2,.9,.3,1.3),filter .2s}
+.avatar:hover{transform:scale(1.06)}.avatar:active{transform:scale(.94)}
+.avatar[aria-expanded="true"]{filter:drop-shadow(0 0 10px rgba(124,92,255,.7));transform:scale(1.04)}
+.dd{transform-origin:calc(100% - 22px) 0;animation:popIn .3s cubic-bezier(.2,.9,.3,1.15) both;border-color:rgba(170,145,245,.45)}
+.dd>*{animation:rowIn .35s ease-out both}
+.dd>*:nth-child(2){animation-delay:.05s}.dd>*:nth-child(3){animation-delay:.09s}.dd>*:nth-child(4){animation-delay:.13s}.dd>*:nth-child(5){animation-delay:.17s}.dd>*:nth-child(6){animation-delay:.21s}
+.dd button{position:relative;transition:background .2s,transform .2s,padding-left .2s,color .2s}
+.dd button:hover{padding-left:18px;color:#fff;background:linear-gradient(90deg,rgba(124,92,255,.35),rgba(124,92,255,.05))}
+.dd button:active{transform:scale(.97)}
+.dd button:last-child:hover{background:linear-gradient(90deg,rgba(255,107,107,.3),rgba(255,107,107,.04));color:#ffb3b3}
+
+/* ---- jackpot: last winner swap ---- */
+.wr-card{position:relative;overflow:hidden;transition:box-shadow .5s,border-color .5s}
+.wr-swap{display:flex;flex-direction:column;gap:inherit;flex:1;justify-content:space-evenly}
+.wr-swap.in{animation:wrIn .7s cubic-bezier(.2,.9,.3,1.1) both}
+.wr-swap.out{position:absolute;left:18px;right:18px;top:16px;bottom:16px;pointer-events:none;animation:wrOut .55s cubic-bezier(.6,0,.8,.4) both}
+@keyframes wrIn{0%{opacity:0;transform:translateY(-28px) scale(.94)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes wrOut{to{opacity:0;transform:translateX(60px) scale(.94)}}
+.wr-card.fresh{border-color:rgba(200,175,255,.85);box-shadow:inset 0 0 60px rgba(124,92,255,.3),0 0 40px rgba(124,92,255,.45)}
+.wr-card.fresh.lucky{border-color:rgba(245,192,74,.85);box-shadow:inset 0 0 60px rgba(245,192,74,.2),0 0 40px rgba(245,192,74,.4)}
+.wr-card.fresh::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.22) 50%,transparent 65%);transform:translateX(-100%);animation:rwSheenOnce 1s .25s ease-out both}
+@keyframes rwSheenOnce{to{transform:translateX(100%)}}
+.wr-card.fresh .wr-badge{animation:badgePop .6s .3s cubic-bezier(.3,1.6,.5,1) both}
+.wr-card .mark{transition:transform .3s}.wr-card:hover .mark{transform:scale(1.06)}
+@media(prefers-reduced-motion:reduce){.bell-card,.dd,.dd>*,.bell-card li,.wr-swap,.wr-card.fresh::after{animation:none!important}}

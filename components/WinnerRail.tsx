@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { Mark } from "@/components/Mark";
 import { formatChance, formatSol, padRound, type Win } from "@/lib/game";
 
@@ -10,30 +13,56 @@ function Card({
   badgeCls: string;
   win: Win | null;
 }) {
+  // When a new round replaces the winner, the old one slides out while the new one drops in, then the card flashes.
+  const [prev, setPrev] = useState<Win | null>(null);
+  const [fresh, setFresh] = useState(false);
+  const seen = useRef<number | null>(win?.round ?? null);
+  const old = useRef<Win | null>(win);
+  useEffect(() => {
+    if (!win || seen.current === win.round) { old.current = win; return; }
+    const had = seen.current != null;
+    seen.current = win.round;
+    if (had && old.current) {
+      setPrev(old.current);
+      setFresh(true);
+      const a = window.setTimeout(() => setPrev(null), 600);
+      const b = window.setTimeout(() => setFresh(false), 1800);
+      old.current = win;
+      return () => { window.clearTimeout(a); window.clearTimeout(b); };
+    }
+    old.current = win;
+  }, [win]);
+
+  const body = (w: Win) => (
+    <>
+      <div className="wr-round">ROUND <span>#{padRound(w.round)}</span></div>
+      <div className="wr-body">
+        <Mark name={w.name} hue={w.hue} size={56} pid={w.pid} src={w.pfp} />
+        <div className="wr-name">
+          <strong>{w.you ? `${w.name} (you)` : w.name}</strong>
+          <span className={`wr-badge ${badgeCls}`}>{badge}</span>
+        </div>
+      </div>
+      <div className="wr-stats">
+        <div><span>Won</span><strong><svg className="sol" aria-hidden><use href="#sol" /></svg> {formatSol(w.payout)}</strong></div>
+        <div><span>Chance</span><strong>{formatChance(w.chance)}</strong></div>
+      </div>
+    </>
+  );
+
   return (
-    <section className={`wr-card panel ${badgeCls}`}>
+    <section className={`wr-card panel ${badgeCls}${fresh ? " fresh" : ""}`}>
+      {prev && <div className="wr-swap out" aria-hidden>{body(prev)}</div>}
       {win ? (
-        <>
-          <div className="wr-round">ROUND <span>#{padRound(win.round)}</span></div>
-          <div className="wr-body">
-            <Mark name={win.name} hue={win.hue} size={56} pid={win.pid} src={win.pfp} />
-            <div className="wr-name">
-              <strong>{win.you ? `${win.name} (you)` : win.name}</strong>
-              <span className={`wr-badge ${badgeCls}`}>{badge}</span>
-            </div>
-          </div>
-          <div className="wr-stats">
-            <div><span>Won</span><strong><svg className="sol" aria-hidden><use href="#sol" /></svg> {formatSol(win.payout)}</strong></div>
-            <div><span>Chance</span><strong>{formatChance(win.chance)}</strong></div>
-          </div>
-        </>
+        <div key={win.round} className={`wr-swap${prev ? " in" : ""}`}>
+          {body(win)}
+        </div>
       ) : (
         <p className="none">Nothing recorded yet.</p>
       )}
     </section>
   );
 }
-
 export function WinnerRail({ lastWin, luckiest }: { lastWin: Win | null; luckiest: Win | null }) {
   return (
     <div className="wr-col">

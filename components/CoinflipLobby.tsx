@@ -116,12 +116,7 @@ export function CoinflipLobby({ initialOpen = null }: { initialOpen?: number | n
         <div className="cf-sides" role="radiogroup" aria-label="Your side">
           {(["heads", "tails"] as const).map((s) => (
             <button key={s} type="button" role="radio" aria-checked={side === s} className={side === s ? "on" : ""} onClick={() => setSide(s)}>
-              <span className="cf-flip" style={{ width: 52, height: 52 }}>
-                <span className="in">
-                  <span className="f"><CoinChip side={s} size={52} /></span>
-                  <span className="f b"><CoinChip side={s} size={52} /></span>
-                </span>
-              </span>
+              <CoinChip side={s} size={52} />
               <small>{s === "heads" ? "Heads" : "Tails"}</small>
             </button>
           ))}

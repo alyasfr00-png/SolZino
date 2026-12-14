@@ -1576,3 +1576,34 @@ button:focus-visible{outline:2px solid rgba(170,145,245,.7);outline-offset:2px}
 .ref-link button{transition:transform .15s,background .2s}.ref-link button:hover{background:rgba(124,92,255,.45);transform:translateY(-1px)}.ref-link button:active{transform:scale(.95)}
 @media(max-width:720px){.rw-head{grid-template-columns:auto 1fr}.rw-timer{grid-column:1/-1;align-items:flex-start}.rw-place.p1,.rw-place.p2,.rw-place.p3{min-height:0}}
 @media(prefers-reduced-motion:reduce){.rw *,.bj-row,.rw-head::after{animation:none!important}}
+
+/* ---- fairness pill ---- */
+.bj-fair{margin:18px 22px 0;padding:0;border:0;background:none;border-radius:0}
+.bj-fair summary{display:inline-flex;align-items:center;gap:10px;padding:10px 22px 10px 16px;border-radius:16px;list-style:none;cursor:pointer;user-select:none;font-size:17px;font-weight:700;color:#8d8a99;background:linear-gradient(180deg,#26232e,#1d1b24);border:1px solid rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 6px 16px rgba(0,0,0,.35);transition:color .25s,border-color .25s,box-shadow .3s,transform .2s}
+.bj-fair summary::-webkit-details-marker{display:none}
+.bj-fair summary svg{transition:transform .35s cubic-bezier(.3,1.5,.5,1),color .25s}
+.bj-fair summary:hover{color:#d9cffa;border-color:rgba(170,145,245,.4);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 24px rgba(90,55,220,.3)}
+.bj-fair summary:hover svg{transform:scale(1.15) rotate(-8deg)}
+.bj-fair summary:active{transform:scale(.97)}
+.bj-fair[open] summary{color:#e7dcff;border-color:rgba(170,145,245,.55);background:linear-gradient(180deg,#3a2a75,#2a1d58);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 24px rgba(90,55,220,.4)}
+.bj-fair[open] summary svg{color:#43dba0;animation:fairPop .5s}
+@keyframes fairPop{40%{transform:scale(1.35) rotate(-10deg)}}
+.bj-fair dl{margin:12px 0 0;padding:16px 18px;border-radius:20px;border:1px solid rgba(150,125,230,.2);background:radial-gradient(360px 160px at 100% 0,rgba(110,74,220,.16),transparent 70%),linear-gradient(170deg,rgba(24,16,41,.9),rgba(12,8,24,.95));box-shadow:inset 0 1px 0 rgba(255,255,255,.05);animation:fairOpen .4s cubic-bezier(.2,.9,.3,1) both;transform-origin:top left}
+@keyframes fairOpen{from{opacity:0;transform:translateY(-8px) scale(.98)}}
+.bj-fair dt{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#a98ff0}
+.bj-fair dd code{background:rgba(6,3,14,.7);border:1px solid rgba(150,125,230,.14);border-radius:12px;padding:9px 12px;transition:border-color .2s}
+.bj-fair dd code:hover{border-color:rgba(170,145,245,.45)}
+.bj-fair dl>*{animation:rowIn .4s ease-out both}.bj-fair dl>*:nth-child(2){animation-delay:.05s}.bj-fair dl>*:nth-child(3){animation-delay:.1s}.bj-fair dl>*:nth-child(4){animation-delay:.15s}.bj-fair dl>*:nth-child(5){animation-delay:.2s}.bj-fair dl>*:nth-child(n+6){animation-delay:.25s}
+
+/* ---- balance + deposit ---- */
+.bal{gap:0;padding:0;border:1px solid rgba(255,255,255,.07);border-radius:16px;background:#141219;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 6px 18px rgba(0,0,0,.4);overflow:visible}
+.bal .bal-ico{width:30px;height:30px;margin:0 2px 0 12px;box-shadow:none;border-color:rgba(190,170,255,.35)}
+.bal .bal-ico .sol{width:17px;height:17px}
+.bal-txt{padding:0 16px 0 10px}
+.bal-txt b{min-width:5ch;font-size:19px;color:#fff}
+.bal-txt em{font-size:12px;margin-left:6px;color:#8f84b8}
+.bal button.bal-dep{position:relative;overflow:hidden;isolation:isolate;width:auto;height:46px;margin:-1px -1px -1px 0;padding:0 24px;border-radius:16px;border:1px solid rgba(190,170,255,.4);font-size:17px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(110deg,#5b36d6 0%,#7c52f0 35%,#a47dff 50%,#7c52f0 65%,#5b36d6 100%);background-size:240% 100%;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 6px 22px rgba(90,55,220,.55);transition:background-position .6s cubic-bezier(.2,.8,.3,1),transform .2s cubic-bezier(.2,.9,.3,1.2),box-shadow .3s}
+.bal button.bal-dep::after{content:"";position:absolute;top:-10%;left:-60%;width:36%;height:120%;z-index:-1;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-22deg);opacity:0}
+.bal button.bal-dep:hover{background-position:100% 0;transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 28px rgba(110,70,240,.7)}
+.bal button.bal-dep:hover::after{opacity:1;animation:btnSweep .75s ease-out}
+.bal button.bal-dep:active{transform:scale(.96)}

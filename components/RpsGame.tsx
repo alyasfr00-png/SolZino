@@ -364,7 +364,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
 
         {m && (
           <details className="bj-fair cf-fair">
-            <summary>Fairness</summary>
+            <summary><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M12 2.500l8 3v6c0 4.800-3.300 8.700-8 10-4.700-1.300-8-5.200-8-10v-6z" /><path d="M8.300 12.200l2.700 2.700 4.800-5" fill="none" stroke="#17141f" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" /></svg>Fairness</summary>
             <p className="bj-note">
               Every move is locked in with a hash, SHA-256 of the move and a random salt, before the round is revealed. Both moves open together, so neither player can see or change theirs.
               First to 2 rounds wins and takes the pot minus the {m.feeBps / 100}% house fee. Ties replay the round. Three ties in a row end the match: whoever leads wins, and a level match is refunded in full with no fee.

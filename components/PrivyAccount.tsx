@@ -92,10 +92,9 @@ function Balance({ sol, network, onOpen }: { sol: number | null; network: string
     <div className={`bal${dir ? ` ${dir}` : ""}`} title={`Your Privy Solana wallet (${network})`} tabIndex={0}>
       <span className="bal-ico"><svg className="sol" aria-hidden><use href="#sol" /></svg></span>
       <span className="bal-txt">
-        <small>Balance</small>
         <b>{display == null ? "…" : display.toFixed(3)}<em>SOL</em></b>
       </span>
-      <button type="button" onClick={onOpen} aria-label="Add funds">+</button>
+      <button type="button" className="bal-dep" onClick={onOpen}>Deposit</button>
       <span className="bal-tip">{usdLabel}</span>
     </div>
   );
@@ -389,7 +388,6 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
       {signedIn ? (
         <>
           <Balance sol={walletSol} network={NETWORK} onOpen={() => setOpen("receive")} />
-          <button type="button" className="wallet-btn" onClick={() => setOpen("receive")}>Wallet</button>
         </>
       ) : (
         <button type="button" className="signin" disabled={!ready} onClick={() => login()}>Sign in</button>

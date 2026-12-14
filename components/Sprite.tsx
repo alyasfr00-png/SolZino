@@ -10,17 +10,26 @@ const SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidden=
 <symbol id="crown" viewBox="0 0 24 24"><path fill="#f5c04a" d="M3 8l4.500 4L12 5l4.500 7L21 8l-2 11H5z"/></symbol>
 <symbol id="star" viewBox="0 0 24 24"><path fill="#f5c04a" d="M12 2l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.200 5.900 20.600l1.400-6.800L2.200 9.100l6.900-.8z"/></symbol>
 <symbol id="bolt" viewBox="0 0 24 24"><path fill="#9b7bff" d="M13 2L4 14h6l-1 8 9-12h-6z"/></symbol>
-<symbol id="trophy" viewBox="0 0 280 230"><circle cx="140" cy="112" r="128" fill="url(#gl)"/>
-<ellipse cx="140" cy="196" rx="148" ry="32" fill="#120428" opacity=".95" style="filter:blur(18px)"/>
-<ellipse cx="140" cy="196" rx="124" ry="24" fill="rgba(124,92,255,.1)" stroke="#7c5cff" stroke-opacity=".55" stroke-width="2"/>
-<ellipse cx="140" cy="196" rx="96" ry="17" fill="#0e0a28" stroke="#6a58a8" stroke-opacity=".9" stroke-width="2"/>
-<ellipse cx="140" cy="192" rx="70" ry="11" fill="#16103a"/><ellipse cx="140" cy="190" rx="58" ry="8" fill="#3a2a80" opacity=".85"/>
-<path d="M118 150h44l6 32h-56z" fill="#1a1030"/><path d="M98 188c0-6 10-10 42-10s42 4 42 10c0 5-12 9-42 9s-42-4-42-9z" fill="#2a1848"/>
-<path d="M80 52H52c-4 38 16 62 48 70M200 52h28c4 38-16 62-48 70" fill="none" stroke="url(#tg3)" stroke-width="15" stroke-linecap="round"/><path d="M200 46c0 40-24 72-60 78" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
-<path d="M74 28h132v58c0 40-30 68-66 68S74 126 74 86z" fill="#2a1848"/>
-<ellipse cx="140" cy="28" rx="66" ry="11" fill="#4a3878"/><ellipse cx="140" cy="30" rx="56" ry="7" fill="#2a1a60" opacity=".75"/>
-<path d="M88 44h12v50c0 18 6 30 14 38-16-8-26-26-26-48z" fill="#fff" opacity=".28"/>
-<path d="M112 102l-5-30 19 14 14-22 14 22 19-14-5 30z" fill="#6a58a8" opacity=".85"/><rect x="112" y="104" width="56" height="7" rx="3" fill="#6a58a8" opacity=".85"/></symbol></defs></svg>`;
+<symbol id="trophy" viewBox="0 0 280 230"><defs>
+<linearGradient id="tb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d70f2"/><stop offset=".55" stop-color="#6a49d8"/><stop offset="1" stop-color="#432a9e"/></linearGradient>
+<linearGradient id="th" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a80ff"/><stop offset="1" stop-color="#5a3cc8"/></linearGradient>
+<linearGradient id="tf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a49d8"/><stop offset="1" stop-color="#341f80"/></linearGradient></defs>
+<circle cx="140" cy="112" r="128" fill="url(#gl)"/>
+<ellipse cx="140" cy="205" rx="132" ry="19" fill="rgba(124,92,255,.14)" stroke="#8f6bff" stroke-opacity=".75" stroke-width="3"/>
+<ellipse cx="140" cy="205" rx="100" ry="13" fill="#0e0626" stroke="#7a5cf0" stroke-opacity=".85" stroke-width="2.500"/>
+<ellipse cx="140" cy="205" rx="68" ry="8" fill="#1a0e46" stroke="#5a3cc8" stroke-opacity=".7" stroke-width="2"/>
+<path d="M94 200c0-9 14-15 28-17h36c14 2 28 8 28 17 0 6-20 9-46 9s-46-3-46-9z" fill="url(#tf)" stroke="#12062c" stroke-width="4" stroke-linejoin="round"/>
+<path d="M124 150h32c-2 14 2 24 6 33h-44c4-9 8-19 6-33z" fill="#4c31b4" stroke="#12062c" stroke-width="4" stroke-linejoin="round"/>
+<path d="M140 168l5 6-5 6-5-6z" fill="#cdbfff"/>
+<path d="M78 46H56c-8 0-10 6-8 14 6 32 26 48 52 56M202 46h22c8 0 10 6 8 14-6 32-26 48-52 56" fill="none" stroke="#12062c" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 46H56c-8 0-10 6-8 14 6 32 26 48 52 56M202 46h22c8 0 10 6 8 14-6 32-26 48-52 56" fill="none" stroke="url(#th)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M72 30h136v50c0 40-30 68-68 68S72 120 72 80z" fill="url(#tb)" stroke="#12062c" stroke-width="5" stroke-linejoin="round"/>
+<path d="M140 30h68v50c0 40-30 68-68 68z" fill="#1a0c4a" opacity=".28"/>
+<path d="M86 42h13v38c0 22 8 38 22 50-24-10-35-30-35-54z" fill="#fff" opacity=".2"/>
+<ellipse cx="140" cy="30" rx="68" ry="10" fill="#7a5cf0" stroke="#12062c" stroke-width="4"/>
+<ellipse cx="140" cy="31" rx="58" ry="6.500" fill="#2a1670" stroke="#b7a2ff" stroke-opacity=".55" stroke-width="1.500"/>
+<path d="M116 92l-4-28 15 12 13-20 13 20 15-12-4 28z" fill="#e1d8ff"/><rect x="116" y="98" width="48" height="6" rx="3" fill="#e1d8ff"/>
+<path d="M38 66l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM248 38l3.500 9 9 3.500-9 3.500-3.500 9-3.500-9-9-3.500 9-3.500zM244 118l3 7 7 3-7 3-3 7-3-7-7-3 7-3zM26 132l2.500 6 6 2.500-6 2.500-2.500 6-2.500-6-6-2.500 6-2.500z" fill="#b9a4ff"/></symbol></defs></svg>`;
 
 export function Sprite() {
   return <div aria-hidden style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }} dangerouslySetInnerHTML={{ __html: SPRITE }} />;

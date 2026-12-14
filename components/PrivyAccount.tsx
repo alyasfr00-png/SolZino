@@ -401,17 +401,21 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
           </button>
           <i />
           {menu && (
-            <div className="dd panel">
-              <p>{user?.email?.address ?? "Signed in"}</p>
-              <button type="button" onClick={() => { setMenu(false); setOpen("receive"); }}>Wallet</button>
-              <button type="button" onClick={() => {
+            <div className="dd panel" role="menu">
+              <div className="dd-head">
+                <span className="dd-ava">{pfp ? <img src={pfp} alt="" /> : <Mark name="You" hue={265} size={40} />}</span>
+                <span className="dd-who"><b>{nameInput || "Player"}</b><em><i />Online</em></span>
+              </div>
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); setOpen("receive"); }}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d="M4 7a2 2 0 0 1 2-2h11v3M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H6a2 2 0 0 1-2-1zM16 13.500h.01" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" /></svg><span>Wallet</span></button>
+              <button type="button" role="menuitem" onClick={() => {
                 setMenu(false);
                 const s = getSession();
                 if (s.pid) profile.open({ pid: s.pid, name: nameInput || "You", hue: 265 });
-              }}>Profile</button>
-              <button type="button" onClick={() => { setMenu(false); setShowTx(true); }}>Transactions</button>
-              <button type="button" onClick={() => { setMenu(false); setShowSettings(true); }}>Settings</button>
-              <button type="button" onClick={() => { setMenu(false); setWalletSol(null); void logout(); }}>Sign out</button>
+              }}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" /></svg><span>Profile</span></button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); setShowTx(true); }}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d="M7 7h12m0 0l-3-3m3 3l-3 3M17 17H5m0 0l3-3m-3 3l3 3" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" /></svg><span>Transactions</span></button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(false); setShowSettings(true); }}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.200l2-1.500-2-3.400-2.300.9a7 7 0 0 0-2-1.200L14.300 3h-4l-.4 2.600a7 7 0 0 0-2 1.200l-2.300-.9-2 3.400 2 1.500a7 7 0 0 0 0 2.400l-2 1.500 2 3.400 2.300-.9a7 7 0 0 0 2 1.200l.4 2.600h4l.4-2.600a7 7 0 0 0 2-1.200l2.300.9 2-3.400-2-1.500c.1-.4.1-.8.1-1.200z" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" /></svg><span>Settings</span></button>
+              <hr />
+              <button type="button" role="menuitem" className="out" onClick={() => { setMenu(false); setWalletSol(null); void logout(); }}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4m0 0l4-4m-4 4h11" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" /></svg><span>Sign out</span></button>
             </div>
           )}
         </div>

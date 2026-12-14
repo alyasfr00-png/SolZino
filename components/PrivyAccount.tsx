@@ -439,7 +439,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
       {showTx && (
         <div className="rc-back" onMouseDown={(e) => e.target === e.currentTarget && setShowTx(false)}>
           <article className="name-modal panel" role="dialog" aria-modal="true">
-            <button type="button" className="pf-x" onClick={() => setShowTx(false)}>×</button>
+            <button type="button" className="pf-x" onClick={() => setShowTx(false)} aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round" /></svg></button>
             <h3>Transactions</h3>
             <TransactionList />
           </article>
@@ -448,7 +448,7 @@ export function PrivyAccount({ children }: { children: ReactNode }) {
       {showSettings && (
         <div className="rc-back" onMouseDown={(e) => e.target === e.currentTarget && setShowSettings(false)}>
           <article className="name-modal panel" role="dialog" aria-modal="true">
-            <button type="button" className="pf-x" onClick={() => setShowSettings(false)}>×</button>
+            <button type="button" className="pf-x" onClick={() => setShowSettings(false)} aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round" /></svg></button>
             <h3>Settings</h3>
             <div className="set-pfp">
               {pfp ? <img src={pfp} alt="" className="pf-pfp" /> : <Mark name={nameInput || "You"} hue={265} size={72} />}

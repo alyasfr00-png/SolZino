@@ -380,7 +380,7 @@ export function JackpotStage({
         )}
         <div className="hero">
           <span className="tr-glow">{/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="tr" src="/trophy.webp" width={516} height={434} alt="" aria-hidden draggable={false} /></span>
+            <img className="tr" src="/trophy.webp" width={514} height={396} alt="" aria-hidden draggable={false} /></span>
           <div className="info">
             <p className="lbl">Current jackpot</p>
             <div className="big">

@@ -92,40 +92,33 @@ export function TransactionList() {
       {err && <p className="err">{err}</p>}
       {!err && items == null && <p className="small">Loading...</p>}
       {items && items.length > 0 && (
-        <div role="tablist" aria-label="Game" style={{ display: "flex", gap: 6, margin: "4px 0 2px", flexWrap: "wrap" }}>
+        <div role="tablist" aria-label="Game" className="txr-tabs">
           {([["all", "All"], ["jackpot", "Jackpot"], ["blackjack", "Blackjack"], ["coinflip", "Coinflip"], ["rps", "RPS"]] as const).map(([id, label]) => (
-            <button
-              key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              style={{ padding: "4px 12px", borderRadius: 999, whiteSpace: "nowrap", font: "inherit", fontSize: 12, fontWeight: 700, cursor: "pointer", color: "inherit",
-                border: "1px solid rgba(255,255,255,.18)", background: tab === id ? "rgba(124,92,255,.45)" : "transparent" }}
-            >{label}</button>
+            <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{label}</button>
           ))}
         </div>
       )}
       {items && items.length === 0 && <p className="small">No transactions yet.</p>}
       {shown && items && items.length > 0 && shown.length === 0 && <p className="small">No {tab} transactions yet.</p>}
       {shown && shown.length > 0 && (
-        <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, maxHeight: 420, overflowY: "auto" }}>
-          {shown.map((t) => (
-            <li key={t.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid rgba(255,255,255,.08)", fontSize: 13 }}>
-              <span>
-                {t.label}
-                {t.card && (
-                  <> · <button type="button" onClick={() => setCard(t.card)} style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", font: "inherit" }}>
-                    View PnL
-                  </button></>
-                )}
-                {t.status !== "done" && <em style={{ opacity: 0.7 }}> ({t.status})</em>}
+        <ul className="txr">
+          {shown.map((t, i) => (
+            <li key={t.id} className={`txr-item ${t.status === "failed" ? "failed" : t.lamports >= 0 ? "up" : "down"}`} style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+              <span className="txr-ico" aria-hidden>{t.lamports >= 0 ? "\u2197" : "\u2199"}</span>
+              <div className="txr-main">
+                <div className="txr-top">
+                  <span className="txr-label">{t.label}{t.status !== "done" && <em> {t.status}</em>}</span>
+                  <strong className="txr-amt">{sol(t.lamports)}</strong>
+                </div>
                 {t.detail && <DetailView d={t.detail} />}
-                <br />
-                <span className="small" style={{ opacity: 0.7 }}>
-                  {new Date(t.at).toLocaleString()}
-                  {t.sig && <> · <a href={`https://explorer.solana.com/tx/${t.sig}${cluster}`} target="_blank" rel="noreferrer">tx</a></>}
-                </span>
-              </span>
-              <strong style={{ color: t.status === "failed" ? "inherit" : t.lamports >= 0 ? "#7dcea0" : "#e57373", whiteSpace: "nowrap", textDecoration: t.status === "failed" ? "line-through" : "none" }}>
-                {sol(t.lamports)}
-              </strong>
+                <div className="txr-foot">
+                  <span>{new Date(t.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>
+                  <span className="txr-links">
+                    {t.card && <button type="button" onClick={() => setCard(t.card)}>View PnL</button>}
+                    {t.sig && <a href={`https://explorer.solana.com/tx/${t.sig}${cluster}`} target="_blank" rel="noreferrer">Explorer</a>}
+                  </span>
+                </div>
+              </div>
             </li>
           ))}
         </ul>

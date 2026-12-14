@@ -21,6 +21,7 @@ export function FairPanel({
   demoBots: boolean;
 }) {
   const [result, setResult] = useState<{ round: number; r: Result } | null>(null);
+  const [busy, setBusy] = useState(false);
   const cluster = network === "mainnet-beta" ? "" : `?cluster=${network}`;
   const block = (slot: number) => `https://explorer.solana.com/block/${slot}${cluster}`;
 
@@ -78,10 +79,18 @@ export function FairPanel({
           </dl>
           <button
             type="button"
-            className="btn"
-            onClick={async () => setResult({ round: proof.roundId, r: await verifyProof(proof) })}
+            className={`vfy${busy ? " busy" : ""}`}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setResult(null);
+              const [r] = await Promise.all([verifyProof(proof), new Promise((res) => setTimeout(res, 900))]);
+              setResult({ round: proof.roundId, r });
+              setBusy(false);
+            }}
           >
-            Verify this round in my browser
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden><path d="M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6z" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinejoin="round" /><path className="vt" d="M8.500 12l2.500 2.500 4.500-5" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <span>{busy ? "Verifying..." : result && result.round === proof.roundId ? "Verify again" : "Verify this round in my browser"}</span>
           </button>
           {result && result.round === proof.roundId && (
             <ul className="checks">

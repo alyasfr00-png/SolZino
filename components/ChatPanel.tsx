@@ -38,11 +38,16 @@ export function ChatPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const stickRef = useRef(true);
+  const scrolledOnce = useRef(false);
+  const seen = useRef<Set<string> | null>(null);
+  const fresh = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const el = logRef.current;
     if (!el || !stickRef.current) return;
-    el.scrollTop = el.scrollHeight;
+    const first = !scrolledOnce.current;
+    scrolledOnce.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior: first ? "auto" : "smooth" });
   }, [messages]);
 
   const submit = async () => {
@@ -64,6 +69,17 @@ export function ChatPanel({
   };
 
   const talks = messages.filter((message) => message.kind !== "system");
+  // Animate only messages that arrive after the first load; own sent message already popped in as pending.
+  if (seen.current === null) {
+    if (talks.length > 0) seen.current = new Set(talks.map((m) => m.id));
+  } else {
+    for (const m of talks) {
+      if (!seen.current.has(m.id)) {
+        seen.current.add(m.id);
+        if (!m.you || m.id === "pending") fresh.current.add(m.id);
+      }
+    }
+  }
 
   return (
     <section className="chat">
@@ -145,7 +161,7 @@ export function ChatPanel({
           </div>
         )}
         {talks.map((message) => (
-            <div key={message.id} className={`msg${message.you ? " you" : ""}${message.role === "owner" ? " owner" : ""}${message.id === "pending" ? " pending" : ""}`}>
+            <div key={message.id} className={`msg${message.you ? " you" : ""}${message.role === "owner" ? " owner" : ""}${message.id === "pending" ? " pending" : ""}${fresh.current.has(message.id) ? " in" : ""}`}>
               <Mark name={message.name} hue={message.hue ?? 30} size={34} pid={message.pid} src={message.pfp} />
               <div className="bubble">
                 <div className="meta">

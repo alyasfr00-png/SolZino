@@ -186,7 +186,7 @@ export function CoinflipGame({ id, onClose }: { id: number; onClose: () => void 
                 </div>
               ) : <div className="cf-banner-gap" />}
               <CoinStage
-                size={coinSize} rest={rest} result={m.result}
+                size={coinSize} rest={rest} result={m.result} seed={m.seedHash}
                 startAt={animating && t0 != null ? t0 : null}
                 onDone={onDone}
               />

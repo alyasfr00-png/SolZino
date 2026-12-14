@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from "node:crypto";
-import { MAX_TIES, MOVES, PICK_MS, REVEAL_MS, WINS_NEEDED, roundWinner, validMove, type Move, type Seat } from "../rpsFair";
+import { LEAD_MS, MAX_TIES, MOVES, PICK_MS, READY_MS, REVEAL_MS, WINS_NEEDED, roundWinner, validMove, type Move, type Seat } from "../rpsFair";
 import { chain } from "./chain";
 import { ApiError, DEV_CREDIT, FEE_BPS, LAMPORTS, MAX_BET, MIN_BET, assertEnabled } from "./config";
 import { db, tx } from "./db";
@@ -194,7 +194,7 @@ export async function joinMatch(did: string, id: number, sig: string | null, not
     run(
       `UPDATE rps_matches SET status='playing', b_did=?, b_pid=?, b_name=?, b_hue=?, b_payer=?, b_tip=?, b_notice=?, started_at=?, round_start=?
        WHERE id=? AND status='waiting'`,
-      did, user.pid, user.name, user.hue, payer, fromTip, nid, t, t + 1500, id,
+      did, user.pid, user.name, user.hue, payer, fromTip, nid, t, t + LEAD_MS + READY_MS, id,
     );
   });
   if (parkedNow) throw new ApiError(PARKED_MSG);
@@ -248,7 +248,9 @@ function lock(m: M, seat: Seat, move: Move) {
 }
 
 /** Closes the current round, then either ends the match or schedules the next round after the reveal animation. */
-function resolve(m: M, t: number, auto: { a: boolean; b: boolean }) {
+function resolve(m: M, now0: number, auto: { a: boolean; b: boolean }) {
+  // The reveal starts LEAD_MS from now: clients learn the result before the shake begins and all start it together.
+  const t = now0 + LEAD_MS;
   const a = m.a_pick as Move, b = m.b_pick as Move;
   const w = roundWinner(a, b);
   const rounds = roundsOf(m);

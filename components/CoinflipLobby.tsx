@@ -119,7 +119,7 @@ export function CoinflipLobby({ initialOpen = null }: { initialOpen?: number | n
               <span className="cf-flip" style={{ width: 52, height: 52 }}>
                 <span className="in">
                   <span className="f"><CoinChip side={s} size={52} /></span>
-                  <span className="f b"><CoinChip side={s === "heads" ? "tails" : "heads"} size={52} /></span>
+                  <span className="f b"><CoinChip side={s} size={52} /></span>
                 </span>
               </span>
               <small>{s === "heads" ? "Heads" : "Tails"}</small>

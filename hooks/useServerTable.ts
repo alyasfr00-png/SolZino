@@ -161,7 +161,10 @@ export function useServerTable() {
     }));
     if (pendingChat && meId) {
       const me = srv?.me;
+      const mine = [...(srv?.chat ?? [])].reverse().find((c) => c.pid === meId && c.level != null);
       live.push({
+        level: mine?.level,
+        levelName: mine?.levelName,
         id: "pending",
         kind: "talk",
         name: me?.name ?? "you",

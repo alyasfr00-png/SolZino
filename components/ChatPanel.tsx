@@ -70,7 +70,7 @@ export function ChatPanel({
       <header className="chat-head">
         <div className="chat-title">
           <span className="chat-badge" aria-hidden>
-            <svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h11a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" opacity=".95"/><path fill="#2a1468" d="M8 8.2h6.2v1.6H8zm0 3h4.2v1.6H8z"/></svg>
+            <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" opacity=".9"/><circle className="cd" cx="8" cy="11" r="1.4" fill="#150d2c"/><circle className="cd" cx="12" cy="11" r="1.4" fill="#150d2c"/><circle className="cd" cx="16" cy="11" r="1.4" fill="#150d2c"/></svg>
           </span>
           <div>
             <strong>General chat</strong>
@@ -138,7 +138,7 @@ export function ChatPanel({
         {talks.length === 0 && (
           <div className="chat-empty">
             <span className="chat-badge" aria-hidden>
-              <svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h11a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H9l-4 3v-3H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>
+              <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-7l-5 4v-4H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z" opacity=".9"/><circle className="cd" cx="8" cy="11" r="1.4" fill="#150d2c"/><circle className="cd" cx="12" cy="11" r="1.4" fill="#150d2c"/><circle className="cd" cx="16" cy="11" r="1.4" fill="#150d2c"/></svg>
             </span>
             <strong>General chat</strong>
             <p>No messages yet. Say hello.</p>

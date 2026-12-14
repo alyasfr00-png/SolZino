@@ -161,19 +161,30 @@ export function useServerTable() {
     }));
     if (pendingChat && meId) {
       const me = srv?.me;
-      const mine = [...(srv?.chat ?? [])].reverse().find((c) => c.pid === meId && c.level != null);
+      const mine = [...(srv?.chat ?? [])].reverse().find((c) => c.pid === meId);
+      // Show the real name/level/avatar immediately: live data, else the last known copy from this browser.
+      let cached: { name?: string; hue?: number; pfp?: string | null; level?: number; levelName?: string } = {};
+      try { cached = JSON.parse(localStorage.getItem(`sz-me-${meId}`) ?? "{}"); } catch { /* ignore */ }
+      const who = {
+        name: me?.name ?? mine?.name ?? cached.name ?? "Player",
+        hue: me?.hue ?? mine?.hue ?? cached.hue ?? 265,
+        pfp: me?.pfp ?? mine?.pfp ?? cached.pfp ?? null,
+        level: mine?.level ?? cached.level,
+        levelName: mine?.levelName ?? cached.levelName,
+      };
+      if (me?.name || mine) { try { localStorage.setItem(`sz-me-${meId}`, JSON.stringify(who)); } catch { /* ignore */ } }
       live.push({
-        level: mine?.level,
-        levelName: mine?.levelName,
+        level: who.level,
+        levelName: who.levelName,
         id: "pending",
         kind: "talk",
-        name: me?.name ?? "you",
-        hue: me?.hue ?? 265,
+        name: who.name,
+        hue: who.hue,
         text: pendingChat,
         you: true,
         at: pendingAt.current,
         pid: meId,
-        pfp: me?.pfp ?? null,
+        pfp: who.pfp,
         role: me?.isOwner ? "owner" : null,
       });
     }

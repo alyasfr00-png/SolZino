@@ -9,7 +9,9 @@ export const roundWinner = (a: Move, b: Move): Seat | null => (a === b ? null : 
 
 /** Timings shared with the server so the animation and the payout stay in step. */
 export const PICK_MS = 15_000;
-export const SHAKE_MS = 2400;   // three fist pumps
+export const SHAKE_MS = 3000;   // three fist pumps, one per second: 3, 2, 1, then the reveal
+export const LEAD_MS = 1200;    // a result is stamped this far ahead, so every screen has it before the shake starts
+export const READY_MS = 3000;   // the "get ready" count before round 1 opens
 export const REVEAL_MS = 4400;  // shake, snap to the moves, hold on the result
 export const WINS_NEEDED = 2;
 export const MAX_TIES = 3;

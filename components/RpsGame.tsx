@@ -6,7 +6,7 @@ import { Mark } from "@/components/Mark";
 import { RpsHand } from "@/components/RpsHand";
 import { api } from "@/lib/api-client";
 import { payRps } from "@/lib/rps-pay";
-import { PICK_MS, SHAKE_MS, verifyRounds, type Move, type Seat } from "@/lib/rpsFair";
+import { PICK_MS, SHAKE_MS, READY_MS, verifyRounds, type Move, type Seat } from "@/lib/rpsFair";
 import { getSession } from "@/lib/session";
 import { bjLose, bjWin, rpsLock, rpsPoint, rpsReveal, rpsShake, rpsTie, settle, tick } from "@/lib/sound";
 
@@ -25,9 +25,9 @@ type MatchView = {
 const L = 1_000_000_000;
 const sol = (n: number) => (n / L).toFixed(n / L >= 1 ? 2 : 3).replace(/0+$/, "").replace(/\.$/, ".0");
 const NAME: Record<Move, string> = { rock: "Rock", paper: "Paper", scissors: "Scissors" };
-const PUMP_HITS = [360, 1160, 1960]; // when each fist reaches the bottom of its pump (45% of each 800ms pump)
+const PUMP_HITS = [0, 1000, 2000]; // each fist hits the bottom exactly as the clock reads 3, 2, 1
 const OVER_MS = SHAKE_MS + 1400; // the match result appears, and its sound plays, at this moment of the final round
-type Stage = { key: number; s: "shake" | "show" | "over" | "idle"; e: number };
+type Stage = { key: number; s: "lead" | "shake" | "show" | "over" | "idle"; e: number; n: number };
 
 function payNote(status: string, kind: string) {
   const what = kind === "win" ? "Winnings" : "Refund";
@@ -59,23 +59,23 @@ function Player({ p, fallback, stake, you, state, status, score }: {
 }
 
 /** The disc between the hands. It owns its own clock so the rest of the table never re-renders for the countdown. */
-function Disc({ mode, target, total, offset, locked, hide }: { mode: "pick" | "ready" | "vs"; target: number; total: number; offset: RefObject<number>; locked: boolean; hide?: boolean }) {
+function Disc({ mode, target, total, offset, locked, hide, count }: { mode: "pick" | "ready" | "vs" | "count"; target: number; total: number; offset: RefObject<number>; locked: boolean; hide?: boolean; count?: number }) {
   const [sec, setSec] = useState(0);
   const ring = useRef({ target: 0, el: 0 });
   const lastSec = useRef(-1);
   useEffect(() => {
-    if (mode === "vs") return;
+    if (mode === "vs" || mode === "count") return;
     const step = () => {
       const s = Math.max(0, Math.ceil((target - (Date.now() + offset.current)) / 1000));
       setSec(s);
       if (s !== lastSec.current) {
         lastSec.current = s;
-        if (s > 0 && mode === "ready") tick(false);
+        if (s > 0 && s <= READY_MS / 1000 && mode === "ready") tick(false);
         else if (s > 0 && s <= 5 && mode === "pick" && !locked) tick(true);
       }
     };
     step();
-    const t = window.setInterval(step, 150);
+    const t = window.setInterval(step, 40);
     return () => window.clearInterval(t);
   }, [mode, target, offset, locked]);
   // How far into the countdown we already are, fixed once per round so the ring never jumps on re-render.
@@ -89,7 +89,9 @@ function Disc({ mode, target, total, offset, locked, hide }: { mode: "pick" | "r
         {mode === "pick" && <circle key={target} cx="32" cy="32" r="28" className="fg" style={{ animationDuration: `${total}ms`, animationDelay: `-${elapsed}ms` }} />}
         {mode === "ready" && <circle cx="32" cy="32" r="28" className="fg full" />}
       </svg>
-      <b>{mode === "vs" ? "VS" : Math.max(1, sec)}</b>
+      <b key={mode === "count" ? count : mode === "ready" ? Math.min(sec, 4) : mode}>
+        {mode === "vs" ? "VS" : mode === "count" ? count : mode === "ready" && sec > READY_MS / 1000 ? "VS" : Math.max(1, sec)}
+      </b>
     </div>
   );
 }
@@ -145,25 +147,31 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
     const key = last.at;
     const p = Date.now() - (last.at - offset.current); // ms since this round was revealed, on this browser's clock
     const hold = final ? m.endMs : m.revealMs;
-    const s: Stage["s"] = p < SHAKE_MS ? "shake" : final ? (p >= OVER_MS ? "over" : "show") : p < hold ? "show" : "idle";
-    setStage({ key, s, e: p < SHAKE_MS ? p : p - SHAKE_MS });
+    const s: Stage["s"] = p < 0 ? "lead" : p < SHAKE_MS ? "shake" : final ? (p >= OVER_MS ? "over" : "show") : p < hold ? "show" : "idle";
+    const countAt = (q: number) => Math.max(1, 3 - Math.floor(q / 1000));
+    setStage({ key, s, e: p < SHAKE_MS ? Math.max(0, p) : p - SHAKE_MS, n: s === "shake" ? countAt(p) : 0 });
     const at = (ms: number, fn: () => void) => {
       const d = ms - p;
       if (d >= 0) timers.current.push(window.setTimeout(fn, d));
     };
-    PUMP_HITS.forEach((ms, i) => at(ms, () => rpsShake(i)));
-    at(SHAKE_MS, () => { setStage({ key, s: "show", e: 0 }); rpsReveal(); });
+    const since = () => Date.now() - (last.at - offset.current);
+    // Three pumps: each lands as the disc shows 3, 2, 1, and its thump plays on the same tick.
+    PUMP_HITS.forEach((ms, i) => at(ms, () => {
+      rpsShake(i);
+      setStage((c) => (i === 0 ? { key, s: "shake", e: Math.max(0, since()), n: 3 } : c && c.key === key ? { ...c, n: 3 - i } : c));
+    }));
+    at(SHAKE_MS, () => { setStage({ key, s: "show", e: 0, n: 0 }); rpsReveal(); });
     const meWon = mine ? (last.w == null ? null : last.w === mine) : null;
     at(SHAKE_MS + 450, () => (last.w == null ? rpsTie() : rpsPoint(mine ? meWon === true : true)));
     if (final) {
       at(OVER_MS, () => {
-        setStage((cur) => ({ key, s: "over", e: cur?.key === key ? cur.e : 0 }));
+        setStage((cur) => ({ key, s: "over", e: cur?.key === key ? cur.e : 0, n: 0 }));
         if (m.winner == null || !mine) settle();
         else if (m.winner === mine) bjWin();
         else bjLose();
       });
     } else {
-      at(hold, () => { setStage((cur) => ({ key, s: "idle", e: cur?.key === key ? cur.e : 0 })); setOpen(true); });
+      at(hold, () => { setStage((cur) => ({ key, s: "idle", e: cur?.key === key ? cur.e : 0, n: 0 })); setOpen(true); });
     }
   }, [m, last, mine]);
 
@@ -177,14 +185,14 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
     return () => window.clearTimeout(t);
   }, [m?.roundStart, m?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cur = last && stage && stage.key === last.at ? stage : last ? ({ key: last.at, s: "shake", e: 0 } as Stage) : null;
-  const phase: "wait" | "ready" | "pick" | "shake" | "show" | "over" =
+  const cur = last && stage && stage.key === last.at ? stage : last ? ({ key: last.at, s: "lead", e: 0, n: 0 } as Stage) : null;
+  const phase: "wait" | "ready" | "pick" | "lead" | "shake" | "show" | "over" =
     !m || m.status === "waiting" || m.status === "cancelled" ? "wait"
-      : cur?.s === "shake" ? "shake" : cur?.s === "show" ? "show" : cur?.s === "over" || settled ? "over"
+      : cur?.s === "lead" ? "lead" : cur?.s === "shake" ? "shake" : cur?.s === "show" ? "show" : cur?.s === "over" || settled ? "over"
       : open ? "pick" : "ready";
 
   // A round only counts once its hands have been shown, so the score never spoils the reveal.
-  const shown = phase === "shake" ? rounds.slice(0, -1) : rounds;
+  const shown = phase === "shake" || phase === "lead" ? rounds.slice(0, -1) : rounds;
   const scoreA = shown.filter((r) => r.w === "A").length;
   const scoreB = shown.filter((r) => r.w === "B").length;
 
@@ -227,6 +235,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
   const lockedOf = (seat: Seat) => (seat === "A" ? m?.aLocked : m?.bLocked) || (seat === mine && !!myMove);
   const statusOf = (seat: Seat) => {
     if (!m || m.status === "waiting" || m.status === "cancelled") return "";
+    if (phase === "lead") return "Locked in";
     if (phase === "pick") return lockedOf(seat) ? "Locked in" : "Choosing…";
     if (phase === "ready") return "Get ready";
     return "";
@@ -238,6 +247,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
     else if (m.status === "cancelled") pill = "Game cancelled";
     else if (phase === "ready") pill = `Round ${m.roundNo} · get ready`;
     else if (phase === "pick") pill = iLocked ? `Round ${m.roundNo} · waiting for the other player` : `Round ${m.roundNo} · choose your move`;
+    else if (phase === "lead") pill = `Round ${last?.n} · moves locked in`;
     else if (phase === "shake") pill = `Round ${last?.n} · rock, paper, scissors…`;
     else if (phase === "show" && last) pill = last.w == null ? `Round ${last.n} · tie, replaying` : `Round ${last.n} · ${last.w === "A" ? m.A?.name : m.B?.name} wins the round`;
     else if (over) pill = win == null ? "Draw · stakes returned" : `${winnerP?.name ?? "Player"} wins the match`;
@@ -249,9 +259,9 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
   const handCls = (seat: Seat) => {
     if (phase === "shake") return "pump";
     if (revealed && last) return last.w == null ? "show tie" : last.w === seat ? "show win" : "show lose";
-    return `idle${(phase === "pick" || phase === "ready") && lockedOf(seat) ? " locked" : ""}`;
+    return `idle${phase === "lead" || ((phase === "pick" || phase === "ready") && lockedOf(seat)) ? " locked" : ""}`;
   };
-  const discMode = phase === "pick" ? "pick" : phase === "ready" ? "ready" : "vs";
+  const discMode = phase === "pick" ? "pick" : phase === "ready" ? "ready" : phase === "shake" ? "count" : "vs";
   const discTarget = m ? (phase === "pick" ? m.roundStart! + m.pickMs : m.roundStart ?? 0) : 0;
 
   return (
@@ -280,7 +290,7 @@ export function RpsGame({ id, onClose }: { id: number; onClose: () => void }) {
                   </div>
                   {revealed && last && <b className={`rps-label ${last.w == null ? "tie" : last.w === "A" ? "win" : "lose"}`}>{NAME[last.a]}</b>}
                 </div>
-                <Disc mode={discMode} target={discTarget} total={m.pickMs} offset={offset} locked={!!iLocked} hide={phase === "show" || phase === "over"} />
+                <Disc mode={discMode} target={discTarget} total={m.pickMs} offset={offset} locked={!!iLocked} hide={phase === "show" || phase === "over"} count={cur?.n ?? 0} />
                 <div className="rps-side B">
                   <div key={`B-${phase === "shake" ? "s" : revealed ? `r${last?.n}` : "i"}`} className={`rps-hand ${handCls("B")}`} style={{ ["--e" as string]: cur?.e ?? 0 }}>
                     <RpsHand move={m.status === "waiting" ? "fist" : face("B")} tone="B" size={150} />

@@ -1681,3 +1681,14 @@ html,body{max-width:100vw;overflow-x:hidden}
   .bj-hero,.cf-hero,.rps-hero{grid-template-columns:minmax(0,1fr)}
   .bj-hero>*,.cf-hero>*,.rps-hero>*{min-width:0}
 }
+
+/* ---- balance + deposit: one purple glass capsule, button nested inside ---- */
+.bal{padding:4px;gap:0;border-radius:18px;border:1px solid rgba(170,145,245,.4);background:linear-gradient(135deg,rgba(110,74,220,.32),rgba(26,16,56,.85) 55%,rgba(16,10,36,.9));box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 8px 24px rgba(60,30,150,.3);transition:box-shadow .3s,border-color .3s}
+.bal:hover{border-color:rgba(190,165,255,.65);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 30px rgba(90,55,220,.45)}
+.bal .bal-ico{width:34px;height:34px;margin:0 0 0 8px;background:radial-gradient(circle at 30% 25%,#34206e,#120a2c);border:1px solid rgba(190,170,255,.4);box-shadow:0 0 12px rgba(124,92,255,.4)}
+.bal-txt{padding:0 14px 0 10px}
+.bal-txt b{color:#fff;font-size:18px;text-shadow:0 0 18px rgba(150,112,255,.5)}
+.bal-txt em{color:#b3a6e6}
+.bal button.bal-dep{margin:0;height:40px;padding:0 20px;border-radius:14px;font-size:16px;border:1px solid rgba(210,195,255,.45)}
+.bal.up{border-color:rgba(63,224,160,.85);box-shadow:0 0 22px rgba(63,224,160,.4)}
+.bal.down{border-color:rgba(255,107,107,.85);box-shadow:0 0 22px rgba(255,107,107,.35)}

@@ -18,17 +18,18 @@ function Card({
   const [fresh, setFresh] = useState(false);
   const seen = useRef<number | null>(win?.round ?? null);
   const old = useRef<Win | null>(win);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
   useEffect(() => {
-    if (!win || seen.current === win.round) { old.current = win; return; }
+    if (!win) return;
+    if (seen.current === win.round) { old.current = win; return; }
     const had = seen.current != null;
     seen.current = win.round;
     if (had && old.current) {
       setPrev(old.current);
       setFresh(true);
-      const a = window.setTimeout(() => setPrev(null), 600);
-      const b = window.setTimeout(() => setFresh(false), 1800);
-      old.current = win;
-      return () => { window.clearTimeout(a); window.clearTimeout(b); };
+      // These timers outlive re-renders (the poll hands us a new object every few seconds).
+      timers.current.push(window.setTimeout(() => setPrev(null), 700), window.setTimeout(() => setFresh(false), 2200));
     }
     old.current = win;
   }, [win]);

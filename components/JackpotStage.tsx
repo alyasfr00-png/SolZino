@@ -365,13 +365,18 @@ export function JackpotStage({
             <h1>Jackpot</h1>
             <p>One pot, one winner. Your chance is your share.</p>
           </div>
-          <button className="how" type="button" onClick={() => setHint((v) => !v)}>How it works?</button>
+          <button className={`how${hint ? " open" : ""}`} type="button" aria-expanded={hint} onClick={() => setHint((v) => !v)}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="1.900" /><path d="M9.500 9.500a2.600 2.600 0 1 1 3.600 2.400c-.7.400-1.100.9-1.100 1.600M12 17h.01" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" /></svg>
+            <span>How it works</span>
+            <svg className="chev" viewBox="0 0 24 24" width="16" height="16" aria-hidden><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
         </div>
         {hint && (
-          <p className="hint">
-            Each round stays open for 50 seconds once two players are in. Everyone adds SOL into one pot, and a bigger
-            add means a bigger chance. At the buzzer one player is drawn and receives the pot minus a 10% fee.
-          </p>
+          <ol className="hint-steps">
+            <li><b>1</b><span>Add SOL to the pot. A bigger add means a bigger chance.</span></li>
+            <li><b>2</b><span>The round runs 50 seconds once two players are in.</span></li>
+            <li><b>3</b><span>At the buzzer one player is drawn and gets the pot minus a 10% fee.</span></li>
+          </ol>
         )}
         <div className="hero">
           <span className="tr-glow"><svg className="tr" viewBox="0 0 280 230" aria-hidden><use href="#trophy" /></svg></span>

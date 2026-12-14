@@ -1767,3 +1767,7 @@ html,body{max-width:100vw;overflow-x:hidden}
 .cf-flip .f.b{transform:rotateY(180deg)}
 .cf-sides button:hover .cf-flip .in,.cf-sides button:focus-visible .cf-flip .in{transform:rotateY(180deg)}
 @media(prefers-reduced-motion:reduce){.cf-flip .in{transition:none}}
+
+.cf-flip .in{transition:transform .8s cubic-bezier(.3,1.2,.5,1)}
+.cf-sides button:hover .cf-flip .in,.cf-sides button:focus-visible .cf-flip .in{transform:rotateY(360deg)}
+.cf-flip .f{backface-visibility:visible}

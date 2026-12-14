@@ -151,7 +151,7 @@ export function CoinflipLobby({ initialOpen = null }: { initialOpen?: number | n
         {rows.length === 0 && <p className="bj-empty">No coinflips yet. Pick a side, create one and wait for an opponent.</p>}
         <ul>
           {rows.map((m) => (
-            <li key={m.id} className="bj-row">
+            <li key={m.id} className="bj-row" role="button" tabIndex={0} onClick={() => setOpen(m.id)} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); setOpen(m.id); } }}>
               <DuoAvatars m={m} />
               <div className="bj-rname"><b>Coinflip #{m.id}</b><small>{m.mine ? "Your coinflip" : `${m.creator} · ${m.creatorSide === "heads" ? "Heads" : "Tails"}`}</small></div>
               <span className="bj-stake"><svg className="sol" aria-hidden><use href="#sol" /></svg>{fmt(m.stake / L)}</span>
@@ -163,8 +163,8 @@ export function CoinflipLobby({ initialOpen = null }: { initialOpen?: number | n
                 <i />{m.status === "waiting" ? "Waiting…" : m.status === "playing" ? "Flipping…" : "Finished"}
               </span>
               {m.status === "waiting" && !m.mine ? (
-                <button type="button" className="bj-join" disabled={joining != null} onClick={() => void join(m)}>
-                  {joining === m.id ? "Joining…" : "Join"}
+                <button type="button" className="bj-join" disabled={joining != null} onClick={(e) => { e.stopPropagation(); void join(m); }}>
+                  {joining === m.id ? "Joining…" : <>Join<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden><path fill="currentColor" d="M12 4l-1.400 1.400L16.200 11H4v2h12.200l-5.600 5.600L12 20l8-8z" /></svg></>}
                 </button>
               ) : <span className="bj-join-gap" />}
               <button type="button" className="bj-view" aria-label={`View Coinflip #${m.id}`} onClick={() => setOpen(m.id)}>

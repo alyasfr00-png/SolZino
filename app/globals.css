@@ -1761,20 +1761,6 @@ html,body{max-width:100vw;overflow-x:hidden}
 .txr-links a:hover,.txr-links button:hover{background:rgba(124,92,255,.4);color:#fff;transform:translateY(-1px)}
 .txr .tx-detail{margin-top:0}
 
-.cf-flip{display:block;perspective:500px}
-.cf-flip .in{position:relative;display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
-.cf-flip .f{position:absolute;inset:0;display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.cf-flip .f.b{transform:rotateY(180deg)}
-.cf-sides button:hover .cf-flip .in,.cf-sides button:focus-visible .cf-flip .in{transform:rotateY(180deg)}
-@media(prefers-reduced-motion:reduce){.cf-flip .in{transition:none}}
 
-.cf-flip .in{transition:transform .8s cubic-bezier(.3,1.2,.5,1)}
-.cf-sides button:hover .cf-flip .in,.cf-sides button:focus-visible .cf-flip .in{transform:rotateY(360deg)}
-.cf-flip .f{backface-visibility:visible}
 
-.cf-flip .in{transition:transform 1.1s cubic-bezier(.25,.9,.35,1)}
-.cf-sides button:hover .cf-flip .in,.cf-sides button:focus-visible .cf-flip .in{transform:rotateY(180deg)}
-.cf-flip .f{backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .hero .tr-glow{filter:drop-shadow(0 0 22px rgba(110,74,220,.55)) drop-shadow(0 18px 14px rgba(0,0,0,.6))}
-.cf-flip .f{pointer-events:none}
-.cf-flip .in{transition:transform .9s cubic-bezier(.25,.9,.35,1)}

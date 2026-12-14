@@ -15,21 +15,22 @@ const SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidden=
 <linearGradient id="th" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a80ff"/><stop offset="1" stop-color="#5a3cc8"/></linearGradient>
 <linearGradient id="tf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6a49d8"/><stop offset="1" stop-color="#341f80"/></linearGradient></defs>
 <circle cx="140" cy="112" r="128" fill="url(#gl)"/>
-<ellipse cx="140" cy="197" rx="122" ry="16" fill="rgba(124,92,255,.14)" stroke="#8f6bff" stroke-opacity=".75" stroke-width="3"/>
-<ellipse cx="140" cy="197" rx="94" ry="11.500" fill="#0e0626" stroke="#7a5cf0" stroke-opacity=".85" stroke-width="2.500"/>
-<ellipse cx="140" cy="197" rx="64" ry="7" fill="#1a0e46" stroke="#5a3cc8" stroke-opacity=".7" stroke-width="2"/>
-<path d="M84 38H64C56 38 54 44 56 52C60 74 72 88 96 98M196 38H216C224 38 226 44 224 52C220 74 208 88 184 98" fill="none" stroke="#12062c" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M84 38H64C56 38 54 44 56 52C60 74 72 88 96 98M196 38H216C224 38 226 44 224 52C220 74 208 88 184 98" fill="none" stroke="url(#th)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M128 128H152C151 146 154 158 158 168H122C126 158 129 146 128 128Z" fill="#4c31b4" stroke="#12062c" stroke-width="4" stroke-linejoin="round"/>
-<path d="M96 187C96 177 112 171 124 169H156C168 171 184 177 184 187C184 193 164 197 140 197C116 197 96 193 96 187Z" fill="url(#tf)" stroke="#12062c" stroke-width="4" stroke-linejoin="round"/>
-<path d="M140 143l4 5-4 5-4-5z" fill="#cdbfff"/>
-<path d="M82 24H198V66C198 104 174 130 140 130C106 130 82 104 82 66Z" fill="url(#tb)" stroke="#12062c" stroke-width="5" stroke-linejoin="round"/>
-<path d="M140 24H198V66C198 104 174 130 140 130Z" fill="#1a0c4a" opacity=".28"/>
-<path d="M92 34h10v30c0 18 7 32 18 42-18-7-28-22-28-42z" fill="#fff" opacity=".2"/>
-<ellipse cx="140" cy="24" rx="58" ry="9" fill="#7a5cf0" stroke="#12062c" stroke-width="4"/>
-<ellipse cx="140" cy="25" rx="49" ry="5.500" fill="#2a1670" stroke="#b7a2ff" stroke-opacity=".55" stroke-width="1.500"/>
-<path d="M121 78L118 56L130 65L140 50L150 65L162 56L159 78Z" fill="#e1d8ff"/><rect x="118" y="83" width="44" height="5" rx="2.500" fill="#e1d8ff"/>
-<path d="M40 55L43.1 62.9 51 66L43.1 69.1 40 77L36.9 69.1 29 66L36.9 62.9zM240 55L243.1 62.9 251 66L243.1 69.1 240 77L236.9 69.1 229 66L236.9 62.9zM56 118L57.7 122.3 62 124L57.7 125.7 56 130L54.3 125.7 50 124L54.3 122.3zM224 118L225.7 122.3 230 124L225.7 125.7 224 130L222.3 125.7 218 124L222.3 122.3z" fill="#b9a4ff"/></symbol></defs></svg>`;
+<ellipse cx="140" cy="203" rx="132" ry="17" fill="rgba(124,92,255,.14)" stroke="#8f6bff" stroke-opacity=".75" stroke-width="3"/>
+<ellipse cx="140" cy="203" rx="102" ry="12" fill="#0e0626" stroke="#7a5cf0" stroke-opacity=".85" stroke-width="2.500"/>
+<ellipse cx="140" cy="203" rx="72" ry="8" fill="#1a0e46" stroke="#5a3cc8" stroke-opacity=".7" stroke-width="2"/>
+<path d="M68 44H46C36 44 33 52 36 62C42 86 60 100 90 108M212 44H234C244 44 247 52 244 62C238 86 220 100 190 108" fill="none" stroke="#12062c" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M68 44H46C36 44 33 52 36 62C42 86 60 100 90 108M212 44H234C244 44 247 52 244 62C238 86 220 100 190 108" fill="none" stroke="url(#th)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M121 134H159C157 150 161 161 170 171H110C119 161 123 150 121 134Z" fill="#4c31b4" stroke="#12062c" stroke-width="5" stroke-linejoin="round"/>
+<path d="M78 191C78 179 102 172 118 170H162C178 172 202 179 202 191C202 199 176 203 140 203C104 203 78 199 78 191Z" fill="url(#tf)" stroke="#12062c" stroke-width="5" stroke-linejoin="round"/>
+<path d="M88 188C108 194 172 194 192 188" fill="none" stroke="#a48bff" stroke-opacity=".5" stroke-width="2.500" stroke-linecap="round"/>
+<path d="M140 146l5 6-5 6-5-6z" fill="#cdbfff"/>
+<path d="M60 26H220V70C220 114 188 140 140 140C92 140 60 114 60 70Z" fill="url(#tb)" stroke="#12062c" stroke-width="6" stroke-linejoin="round"/>
+<path d="M140 26H220V70C220 114 188 140 140 140Z" fill="#1a0c4a" opacity=".28"/>
+<path d="M72 38h13v32c0 20 8 36 22 48-24-8-35-27-35-52z" fill="#fff" opacity=".22"/>
+<ellipse cx="140" cy="26" rx="80" ry="12" fill="#7a5cf0" stroke="#12062c" stroke-width="5"/>
+<ellipse cx="140" cy="27" rx="69" ry="7.500" fill="#2a1670" stroke="#b7a2ff" stroke-opacity=".6" stroke-width="2"/>
+<path d="M111 90L107 58L125 71L140 48L155 71L173 58L169 90Z" fill="#e1d8ff" stroke="#b7a2ff" stroke-width="2" stroke-linejoin="round"/><rect x="110" y="97" width="60" height="7" rx="3.500" fill="#e1d8ff"/>
+<path d="M26 24L28.8 31.2 36 34L28.8 36.8 26 44L23.2 36.8 16 34L23.2 31.2zM254 24L256.8 31.2 264 34L256.8 36.8 254 44L251.2 36.8 244 34L251.2 31.2zM30 144L31.7 148.3 36 150L31.7 151.7 30 156L28.3 151.7 24 150L28.3 148.3zM250 144L251.7 148.3 256 150L251.7 151.7 250 156L248.3 151.7 244 150L248.3 148.3z" fill="#b9a4ff"/></symbol></defs></svg>`;
 
 export function Sprite() {
   return <div aria-hidden style={{ position: "absolute", width: 0, height: 0, overflow: "hidden" }} dangerouslySetInnerHTML={{ __html: SPRITE }} />;
